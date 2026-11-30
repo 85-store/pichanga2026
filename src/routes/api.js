@@ -44,6 +44,7 @@ const {
   offerPlayerOnLoan,
   getSentOffers,
 } = require('../engine/market');
+const { getEuropeanOffers, acceptEuropeanOffer, declineEuropeanOffer } = require('../engine/european-offers');
 
 function buildApiRouter() {
   const router = express.Router();
@@ -775,6 +776,38 @@ function buildApiRouter() {
     try {
       const db = req.db;
       const result = await declineIncomingOffer(db, Number(req.params.id));
+      res.json(result);
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  // Ofertas de Europa: a diferencia de /market/offers, no dependen de que el
+  // mercado este abierto (se generan partido a partido, no por ventana).
+  router.get('/market/european-offers', async (req, res) => {
+    try {
+      const db = req.db;
+      res.json(await getEuropeanOffers(db));
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  router.post('/market/european-offers/:id/accept', async (req, res) => {
+    try {
+      const db = req.db;
+      const seasonYear = await getCurrentSeasonYear(db);
+      const result = await acceptEuropeanOffer(db, Number(req.params.id), seasonYear);
+      res.json(result);
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  router.post('/market/european-offers/:id/decline', async (req, res) => {
+    try {
+      const db = req.db;
+      const result = await declineEuropeanOffer(db, Number(req.params.id));
       res.json(result);
     } catch (err) {
       res.status(400).json({ error: err.message });

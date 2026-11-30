@@ -5,6 +5,7 @@ const { computeRatingDelta } = require('./rating-progress');
 const { ageInSeason } = require('./age');
 const { onMatchFinished, moraleProgressModifier } = require('./career-events');
 const { onMatchFinishedMedia } = require('./media');
+const { maybeEuropeanOffer } = require('./european-offers');
 
 // Junta, en un solo batch (una llamada HTTP) en vez de 2 round-trips
 // awaiteados por jugador/evento, el INSERT ON CONFLICT DO NOTHING que crea la
@@ -119,6 +120,17 @@ async function recordMatchStats(db, seasonYear, homeClubId, awayClubId, result) 
     await onMatchFinishedMedia(db, seasonYear, homeClubId, awayClubId, result, undefined, career);
   } catch (err) {
     console.error('media onMatchFinishedMedia failed:', err);
+  }
+
+  // Ofertas de Europa: igual de aislado, nunca debe poder romper el registro
+  // del partido si falla. maybeEuropeanOffer ya chequea internamente si el
+  // club del usuario participo en este partido.
+  if (career && career.club_id != null) {
+    try {
+      await maybeEuropeanOffer(db, seasonYear, career.club_id, homeClubId, awayClubId, result);
+    } catch (err) {
+      console.error('maybeEuropeanOffer failed:', err);
+    }
   }
 }
 

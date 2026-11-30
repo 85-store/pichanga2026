@@ -124,6 +124,11 @@ async function loadCareer() {
     state.marketStatus = null;
     state.transferOffers = [];
   }
+  try {
+    state.europeanOffers = await api('/market/european-offers');
+  } catch (e) {
+    state.europeanOffers = [];
+  }
   if (state.career && state.career.club_id && state.career.status !== 'despedido') {
     try {
       state.identityOptions = (await api('/team-identity')).options || [];
@@ -215,6 +220,36 @@ function wireTransferOfferButtons() {
   });
 }
 
+function europeanOfferCardHtml(offer) {
+  return `
+    <div class="offer-card">
+      <div class="offer-club">🌍 ${escapeHtml(offer.buyer_name)} (${escapeHtml(offer.buyer_country)})</div>
+      <div class="offer-reason">Ofrece ${formatMoneyK(offer.offer_amount)} por ${escapeHtml(offer.player_name)} (${escapeHtml(offer.position)}, ${offer.rating})</div>
+      <div class="offer-actions">
+        <button class="offer-btn accept" data-european-offer-id="${offer.id}" data-action="accept">Aceptar</button>
+        <button class="offer-btn decline" data-european-offer-id="${offer.id}" data-action="decline">Rechazar</button>
+      </div>
+    </div>`;
+}
+
+function wireEuropeanOfferButtons() {
+  careerBox.querySelectorAll('[data-european-offer-id]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const offerId = Number(btn.dataset.europeanOfferId);
+      const action = btn.dataset.action;
+      careerBox.querySelectorAll('[data-european-offer-id]').forEach((b) => (b.disabled = true));
+      try {
+        await api(`/market/european-offers/${offerId}/${action}`, { method: 'POST' });
+        await loadCareer();
+        if (state.activeClubId) openClub(state.activeClubId);
+      } catch (e) {
+        alert('Error: ' + e.message);
+        await loadCareer();
+      }
+    });
+  });
+}
+
 function offerCardHtml(offer) {
   const reasonTxt =
     offer.reason === 'despido'
@@ -280,6 +315,10 @@ function renderCareerBox() {
   const transferOffersHtml = transferOffers.length
     ? `<div class="label" style="margin-top:10px">Ofertas por tus jugadores</div>${transferOffers.map(transferOfferCardHtml).join('')}`
     : '';
+  const europeanOffers = state.europeanOffers || [];
+  const europeanOffersHtml = europeanOffers.length
+    ? `<div class="label" style="margin-top:10px">Ofertas desde Europa</div>${europeanOffers.map(europeanOfferCardHtml).join('')}`
+    : '';
 
   if (!career || !career.club_id) {
     careerBox.innerHTML = offers.length
@@ -325,9 +364,11 @@ function renderCareerBox() {
       ${!fired ? '<button class="ce-history-btn">📜 Historial de acontecimientos</button>' : ''}
       ${offers.length ? `<div class="label" style="margin-top:10px">Ofertas de trabajo</div>${offers.map(offerCardHtml).join('')}` : ''}
       ${!fired ? transferOffersHtml : ''}
+      ${!fired ? europeanOffersHtml : ''}
     </div>`;
   wireOfferButtons();
   wireTransferOfferButtons();
+  wireEuropeanOfferButtons();
   advanceBtn.disabled = fired;
   if (fired) advanceBtn.textContent = offers.length ? 'Despedido — responde las ofertas' : 'Despedido — partida terminada';
   else advanceBtn.textContent = 'Avanzar temporada ⚽';

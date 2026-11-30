@@ -254,6 +254,22 @@ CREATE TABLE IF NOT EXISTS transfer_offers (
 CREATE INDEX IF NOT EXISTS idx_free_agents_window ON free_agents(season_year, window, signed);
 CREATE INDEX IF NOT EXISTS idx_transfer_offers_player ON transfer_offers(player_id, status);
 
+-- Ofertas desde clubes europeos ficticios por jugadores del plantel del
+-- usuario que vienen jugando bien; a diferencia de transfer_offers (ofertas
+-- domesticas, una vez por ventana de mercado), estas se generan despues de
+-- cada partido y no dependen de que el mercado este abierto.
+CREATE TABLE IF NOT EXISTS european_offers (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  season_year INTEGER NOT NULL,
+  player_id INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  buyer_name TEXT NOT NULL,
+  buyer_country TEXT NOT NULL,
+  offer_amount INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pendiente' CHECK (status IN ('pendiente', 'aceptada', 'rechazada', 'expirada')),
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_european_offers_player ON european_offers(player_id, status);
+
 -- Panel de MEDIOS: opiniones ficticias generadas por la simulacion sobre los
 -- partidos y fichajes del club que dirige el usuario (nunca declaraciones
 -- reales de las personas en las que se inspiran los personajes).
