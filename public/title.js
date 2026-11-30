@@ -13,6 +13,7 @@ const MENU_PLAYLIST = [
   { artist: 'MGMT', title: 'Time to Pretend', file: 'music/04-time-to-pretend.mp3' },
   { artist: 'Desconocido', title: 'No me arrepiento de este amor', file: 'music/05-no-me-arrepiento-de-este-amor.mp3' },
   { artist: 'Amar Azul', title: 'Tomo Vino y Cerveza', file: 'music/06-amar-azul-tomo-vino-y-cerveza.mp3' },
+  { artist: 'Max Carra', title: 'UWAIE', file: 'music/07-max-carra-uwaie.mp3' },
 ];
 
 const menuAudio = new Audio();
