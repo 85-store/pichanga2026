@@ -277,6 +277,40 @@ async function reviewSeason(db, seasonYear) {
 
 // Fija el objetivo de la temporada que recien empieza (se llama tras el ascenso/
 // descenso, para que use la division ya actualizada).
+// Golpe puntual a confianza/reputacion por un evento negativo concreto a
+// mitad de temporada (p.ej. quedar eliminado de una copa), con el mismo
+// criterio de despido que el cierre de temporada (reviewSeason): confianza
+// agotada siempre destituye, y por fuera de eso se evalua con los tres
+// indicadores juntos (evaluateContinuity). No espera a que termine la
+// temporada: si corresponde, el despido es inmediato.
+async function applyReputationHit(db, seasonYear, { confidenceDelta, reputationDelta, reason }) {
+  const career = await getCareer(db);
+  if (!career || career.status !== 'activo') return null;
+
+  const confidenceBefore = career.board_confidence != null ? career.board_confidence : 60;
+  const reputationBefore = career.manager_reputation != null ? career.manager_reputation : 60;
+  const moraleNow = career.locker_room_morale != null ? career.locker_room_morale : 60;
+  const fanNow = career.fan_support != null ? career.fan_support : 60;
+
+  const confidenceAfter = Math.max(0, Math.min(100, confidenceBefore + confidenceDelta));
+  const reputationAfter = Math.max(0, Math.min(100, reputationBefore + reputationDelta));
+
+  await db.prepare('UPDATE career SET board_confidence = ?, manager_reputation = ? WHERE id = 1').run(
+    confidenceAfter,
+    reputationAfter
+  );
+
+  const fired = confidenceAfter <= 12 || evaluateContinuity(db, career, confidenceAfter, moraleNow, fanNow);
+  if (fired) {
+    await db.prepare("UPDATE career SET status = 'despedido', fired_season = ?, fired_reason = ? WHERE id = 1").run(
+      seasonYear,
+      reason
+    );
+  }
+
+  return { fired, confidenceAfter, reputationAfter, reason };
+}
+
 async function setNextObjective(db, seasonYear) {
   const career = await getCareer(db);
   if (!career || career.status !== 'activo') return null;
@@ -392,6 +426,7 @@ module.exports = {
   createCareer,
   getCareer,
   reviewSeason,
+  applyReputationHit,
   setNextObjective,
   generateJobOffers,
   getPendingOffers,

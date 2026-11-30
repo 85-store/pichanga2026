@@ -108,7 +108,37 @@ async function playCopaMatch(db, seasonYear, match) {
     events: result.events,
   });
 
+  await applyCopaEliminationHit(db, seasonYear, match, winnerClubId);
+
   return { ...match, home_goals: result.homeGoals, away_goals: result.awayGoals, played: 1, winner_club_id: winnerClubId, decided_by_penalties: decidedByPenalties };
+}
+
+// Si el club que dirige el usuario acaba de quedar eliminado (es eliminacion
+// directa: perder significa quedar afuera ahi mismo), la dirigencia reacciona
+// al toque, sin esperar al cierre de temporada - no hace falta esperar a
+// reviewSeason para que la eliminacion pese. Caerse temprano (Fase 1) pesa
+// mucho mas que una buena campaña que termina perdiendo una semifinal o la
+// final (ahi casi no duele, llegar lejos ya es un buen resultado).
+async function applyCopaEliminationHit(db, seasonYear, match, winnerClubId) {
+  const loserClubId = winnerClubId === match.home_club_id ? match.away_club_id : match.home_club_id;
+  try {
+    const { getCareer, applyReputationHit } = require('./board');
+    const career = await getCareer(db);
+    if (!career || career.status !== 'activo' || career.club_id == null) return;
+    if (career.club_id !== loserClubId) return;
+
+    const roundIdx = Math.max(0, ROUND_NAMES.indexOf(match.round_name));
+    const confidenceDelta = -Math.max(2, Math.round(10 - roundIdx * 2.5));
+    const reputationDelta = -Math.max(1, Math.round(6 - roundIdx * 1.5));
+
+    await applyReputationHit(db, seasonYear, {
+      confidenceDelta,
+      reputationDelta,
+      reason: `Eliminado de la Copa Chile en ${match.round_name}`,
+    });
+  } catch (err) {
+    console.error('applyCopaEliminationHit fallo:', err);
+  }
 }
 
 // deadline: ver el comentario en simulateJornada (league.js) sobre por que

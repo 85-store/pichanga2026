@@ -252,6 +252,16 @@ async function ensureSemifinals(db, seasonYear) {
   }
   if (winners.length < 4) return;
 
+  // Se llama una sola vez (el guard de arriba es idempotente: una vez creadas
+  // las semifinales no se vuelve a entrar aca), justo cuando se sabe quien NO
+  // avanzo de grupos - momento ideal para que la dirigencia reaccione sin
+  // esperar al cierre de temporada si el club del usuario quedo afuera ahi.
+  await applyCopaLigaEliminationHit(db, seasonYear, winners, {
+    reason: 'Eliminado de la Copa de la Liga en la fase de grupos',
+    confidenceDelta: -8,
+    reputationDelta: -5,
+  });
+
   const shuffled = shuffle(winners);
   const insert = db.prepare(
     `INSERT INTO copa_liga_matches (season_year, stage, tie_slot, leg, home_club_id, away_club_id) VALUES (?, 'semifinal', ?, ?, ?, ?)`
@@ -340,6 +350,17 @@ async function ensureFinal(db, seasonYear) {
   const semis = await getSemifinalResults(db, seasonYear);
   if (semis.length < 2) return;
 
+  // Igual que en ensureSemifinals: el guard de arriba hace que esto corra una
+  // sola vez, justo cuando se sabe quien perdio su semifinal - momento ideal
+  // para la reaccion de la dirigencia si fue el club del usuario.
+  const semifinalLosers = semis.map((s) => (s.winnerClubId === s.teamA ? s.teamB : s.teamA));
+  await applyCopaLigaEliminationHit(db, seasonYear, semifinalLosers, {
+    reason: 'Eliminado de la Copa de la Liga en semifinales',
+    confidenceDelta: -3,
+    reputationDelta: -2,
+    treatListAsEliminated: true,
+  });
+
   await db
     .prepare(`INSERT INTO copa_liga_matches (season_year, stage, home_club_id, away_club_id) VALUES (?, 'final', ?, ?)`)
     .run(seasonYear, semis[0].winnerClubId, semis[1].winnerClubId);
@@ -423,6 +444,33 @@ async function getCopaLigaChampion(db, seasonYear) {
   if (!finalists) return null;
   const club = await db.prepare('SELECT name FROM clubs WHERE id = ?').get(finalists.championId);
   return club ? club.name : null;
+}
+
+// clubIds: con treatListAsEliminated, la lista ES de clubes eliminados
+// (perdedores de semifinal); sin ese flag, es la lista de clubes que SI
+// avanzaron (campeones de grupo), y se eliminado es "participaba en la copa
+// de la liga esta temporada y no quedo en esa lista".
+async function applyCopaLigaEliminationHit(db, seasonYear, clubIds, { reason, confidenceDelta, reputationDelta, treatListAsEliminated }) {
+  try {
+    const { getCareer, applyReputationHit } = require('./board');
+    const career = await getCareer(db);
+    if (!career || career.status !== 'activo' || career.club_id == null) return;
+
+    let eliminated;
+    if (treatListAsEliminated) {
+      eliminated = clubIds.includes(career.club_id);
+    } else {
+      const participatesRow = await db
+        .prepare('SELECT COUNT(*) as c FROM copa_liga_groups WHERE season_year = ? AND club_id = ?')
+        .get(seasonYear, career.club_id);
+      eliminated = participatesRow.c > 0 && !clubIds.includes(career.club_id);
+    }
+    if (!eliminated) return;
+
+    await applyReputationHit(db, seasonYear, { confidenceDelta, reputationDelta, reason });
+  } catch (err) {
+    console.error('applyCopaLigaEliminationHit fallo:', err);
+  }
 }
 
 module.exports = {
