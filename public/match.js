@@ -1,10 +1,15 @@
 const matchRoot = document.getElementById('match-root');
 
 const EVENT_ICON = {
-  gol: '⚽', remate: '🎯', atajada: '🧤', falta: '🟨', tarjeta: '🟥',
+  gol: '⚽', remate: '🎯', atajada: '🧤', falta: '👟',
   penal: '🥅', lesion: '🩹', cambio: '🔄', var: '📺', corner: '🚩',
   penal_pendiente: '🥅',
 };
+
+function eventIcon(ev) {
+  if (ev.type === 'tarjeta') return ev.card === 'roja' ? '🟥' : '🟨';
+  return EVENT_ICON[ev.type] || '•';
+}
 
 const HALFTIME_LABELS = { motivador: 'Motivador', exigente: 'Exigente', tactico: 'Táctico' };
 const HALFTIME_DESC = {
@@ -775,7 +780,7 @@ function pushEventToFeed(ev, skipAnimation) {
   if (!feed) return;
   const row = document.createElement('div');
   row.className = `ev-row ev-${ev.type}`;
-  row.innerHTML = `<span class="ev-min">${ev.minute}'</span><span class="ev-icon">${EVENT_ICON[ev.type] || '•'}</span><span class="ev-text">${escHtml(eventText(ev))}</span>`;
+  row.innerHTML = `<span class="ev-min">${ev.minute}'</span><span class="ev-icon">${eventIcon(ev)}</span><span class="ev-text">${escHtml(eventText(ev))}</span>`;
   feed.appendChild(row);
   feed.scrollTop = feed.scrollHeight;
 
@@ -1048,7 +1053,7 @@ function showRegularSummary(summary) {
       </div>
       <div class="summary-section">
         <h4>Tarjetas (${summary.cards.length})</h4>
-        ${summary.cards.length ? `<ul>${summary.cards.map((c) => `<li>${escHtml(c.player)} — ${c.type}</li>`).join('')}</ul>` : '<div class="empty-state">Ninguna.</div>'}
+        ${summary.cards.length ? `<ul>${summary.cards.map((c) => `<li>${c.type === 'roja' ? '🟥' : '🟨'} ${escHtml(c.player)} — ${c.type}</li>`).join('')}</ul>` : '<div class="empty-state">Ninguna.</div>'}
       </div>
       <div class="summary-section">
         <h4>Lesiones (${summary.injuries.length})</h4>
