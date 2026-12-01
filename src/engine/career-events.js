@@ -209,18 +209,33 @@ async function buildReunionEvent(db, career, seasonYear, matchCount) {
   };
 }
 
+// La exigencia (y lo que arriesgas al aceptarla o cuestionarla) pesa distinto
+// segun el club: en uno grande (Colo-Colo, U de Chile, U Catolica, etc., ver
+// EXIGENCE_TOLERANCE_WEIGHT en board.js) la dirigencia exige mas y tolera
+// mucho menos un cuestionamiento; en uno chico el mismo desafio mueve poco la
+// aguja en cualquiera de los dos sentidos.
+function exigenceWeight(career) {
+  const { EXIGENCE_TOLERANCE_WEIGHT } = require('./board');
+  return EXIGENCE_TOLERANCE_WEIGHT[career.objective_kind] || 1;
+}
+
 async function buildExigenciaEvent(db, career, seasonYear, matchCount) {
+  const weight = exigenceWeight(career);
+  const scale = (base) => Math.round(base * weight);
+  const bigClub = weight >= 1.3;
   return {
     seasonYear,
     matchCount,
     kind: 'exigencia',
     subtype: 'presion_directorio',
     title: 'La dirigencia sube la exigencia',
-    description: `Viendo el nivel del plantel, la dirigencia considera que el club está en condiciones de exigir más. Quieren saber si aceptas el nuevo desafío.`,
+    description: bigClub
+      ? `Viendo el nivel del plantel y la historia del club, la dirigencia no se conforma con poco: quiere exigir todavía más. Quieren saber si aceptas el nuevo desafío.`
+      : `Viendo el nivel del plantel, la dirigencia considera que el club está en condiciones de exigir más. Quieren saber si aceptas el nuevo desafío.`,
     options: [
-      { id: 'aceptar', label: 'Aceptar el desafío sin condiciones', confidenceDelta: 6, moraleDelta: -2, reputationDelta: 3 },
+      { id: 'aceptar', label: 'Aceptar el desafío sin condiciones', confidenceDelta: scale(6), moraleDelta: -2, reputationDelta: scale(3) },
       { id: 'negociar', label: 'Negociar objetivos y pedir recursos a cambio', confidenceDelta: 2, moraleDelta: 2, reputationDelta: 1 },
-      { id: 'cuestionar', label: 'Cuestionar que la exigencia es excesiva', confidenceDelta: -6, moraleDelta: 3, reputationDelta: -1 },
+      { id: 'cuestionar', label: 'Cuestionar que la exigencia es excesiva', confidenceDelta: scale(-6), moraleDelta: 3, reputationDelta: scale(-1) },
     ],
   };
 }

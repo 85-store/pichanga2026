@@ -433,4 +433,5 @@ module.exports = {
   acceptOffer,
   declineOffer,
   DIVISIONS,
+  EXIGENCE_TOLERANCE_WEIGHT,
 };
