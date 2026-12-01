@@ -679,6 +679,7 @@ function renderLeagueData(data) {
             <div class="fx-team">${crestImg({ crest_url: f.home_crest }, 18)} ${escapeHtml(f.home_name)}</div>
             <div class="fx-score">${score}</div>
             <div class="fx-team away">${escapeHtml(f.away_name)} ${crestImg({ crest_url: f.away_crest }, 18)}</div>
+            ${f.is_clasico ? '<span class="clasico-badge">🔥 Clásico</span>' : ''}
             ${canWatch ? `<button class="watch-btn" data-watch-kind="league" data-watch-id="${f.id}">▶ Ver</button>` : ''}
             ${isLocked ? '<span class="locked-note" title="Debes jugar tus partidos en orden">🔒 Pendiente</span>' : ''}
           </div>`;
@@ -1354,6 +1355,7 @@ function calendarEntryHtml(entry) {
       <div class="calendar-entry-head">
         <span class="calendar-entry-comp">${escapeHtml(entry.competition)}</span>
         <span class="calendar-entry-round">${escapeHtml(entry.roundLabel)}</span>
+        ${entry.isClasico ? '<span class="clasico-badge">🔥 ¡CLÁSICO!</span>' : ''}
       </div>
       <div class="fixture-row">
         <div class="fx-team">${crestImg(entry.myClub, 22)} ${escapeHtml(entry.myClub.short_name || entry.myClub.name)}</div>

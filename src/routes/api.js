@@ -26,7 +26,7 @@ const { listIdentities, setTeamIdentity } = require('../engine/team-identity');
 const { getSavedLineup, saveLineup } = require('../engine/tactics');
 const { getNextManagedMatch, getUpcomingCalendar } = require('../engine/next-match');
 const { getMatchHistory } = require('../engine/match-history');
-const { getPendingEvents, getEventHistory, resolveEvent, resolveEventWithText } = require('../engine/career-events');
+const { getPendingEvents, getEventHistory, resolveEvent, resolveEventWithText, isRivalryPair } = require('../engine/career-events');
 const { onSigningCompletedMedia, getComments, listPersonas } = require('../engine/media');
 const {
   getMarketStatus,
@@ -189,6 +189,7 @@ function buildApiRouter() {
 
       const fixturesByJornada = {};
       for (const f of fixturesRows) {
+        f.is_clasico = isRivalryPair(f.home_name, f.away_name);
         if (!fixturesByJornada[f.jornada]) fixturesByJornada[f.jornada] = [];
         fixturesByJornada[f.jornada].push(f);
       }

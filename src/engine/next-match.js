@@ -12,6 +12,7 @@
 // proximo en el tiempo) es jugable (canWatch); el resto se muestra bloqueado.
 const { getCareer } = require('./board');
 const { getCurrentSeasonYear } = require('./season');
+const { isRivalryPair } = require('./career-events');
 
 const MONTHS = [
   'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
@@ -47,6 +48,7 @@ async function buildEntry(db, { kind, id, homeClubId, awayClubId, competition, r
     date: approximateDate(seasonYear, weekOffset),
     stadium: (isHome ? home : away).stadium || null,
     isHome,
+    isClasico: isRivalryPair(home.name, away.name),
     myClub: isHome ? home : away,
     rivalClub: rival,
   };
