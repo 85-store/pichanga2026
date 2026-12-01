@@ -882,6 +882,39 @@ ul.event-list li .ev-season { color: var(--accent); font-weight: 700; margin-rig
   white-space: nowrap;
 }
 
+.clasico-match-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0 18px;
+}
+.clasico-match-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 13px;
+}
+.clasico-match-row--win { border-left-color: #2fb86a; }
+.clasico-match-row--draw { border-left-color: #c9a227; }
+.clasico-match-row--loss { border-left-color: #e2483d; }
+.clasico-match-result {
+  font-weight: 700;
+  width: 18px;
+  text-align: center;
+  flex-shrink: 0;
+}
+.clasico-match-row--win .clasico-match-result { color: #2fb86a; }
+.clasico-match-row--draw .clasico-match-result { color: #c9a227; }
+.clasico-match-row--loss .clasico-match-result { color: #e2483d; }
+.clasico-match-rival { flex: 1; }
+.clasico-match-score { font-weight: 700; white-space: nowrap; }
+.clasico-match-meta { color: var(--text-dim); font-size: 11px; white-space: nowrap; }
+
 .titles-case {
   display: flex;
   flex-wrap: wrap;

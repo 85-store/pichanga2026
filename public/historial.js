@@ -58,10 +58,22 @@ async function renderHistorialView() {
       .map((c) => recordRowHtml(c.label, c))
       .join('');
 
+    const RESULT_TAG_LABEL = { win: 'G', draw: 'E', loss: 'P' };
+    const clasicoMatchRowHtml = (m) => `
+      <div class="clasico-match-row clasico-match-row--${m.resultTag}">
+        <span class="clasico-match-result">${RESULT_TAG_LABEL[m.resultTag]}</span>
+        <span class="clasico-match-rival">vs ${escapeHtml(m.rivalName)} ${m.isHome ? '(Local)' : '(Visita)'}</span>
+        <span class="clasico-match-score">${m.goalsFor}-${m.goalsAgainst}</span>
+        <span class="clasico-match-meta">${escapeHtml(m.competition)} · ${escapeHtml(m.roundLabel)} · ${m.seasonYear}</span>
+      </div>`;
+
     const clasicoSection = stats.clasico.played
       ? `
       <div class="division-title">🔥 Record en clásicos</div>
-      ${recordRowHtml('Clásicos', stats.clasico)}`
+      ${recordRowHtml('Clásicos', stats.clasico)}
+      <div class="clasico-match-list">
+        ${stats.clasicoMatches.map(clasicoMatchRowHtml).join('')}
+      </div>`
       : `<div class="division-title">🔥 Record en clásicos</div><div class="empty-state">Todavía no has jugado un clásico en este cargo.</div>`;
 
     const friendliesSection = stats.friendlies.played

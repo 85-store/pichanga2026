@@ -52,9 +52,18 @@ async function getCareerStats(db) {
     { table: 'copa_liga_matches', label: 'Copa de la Liga' },
   ];
 
+  const ROUND_LABEL = {
+    fixtures: (m) => `Jornada ${m.jornada}`,
+    copa_matches: (m) => m.round_name,
+    super_copa_matches: (m) => (m.stage === 'final' ? 'Final' : 'Semifinal'),
+    copa_liga_matches: (m) =>
+      m.stage === 'grupos' ? 'Fase de grupos' : m.stage === 'semifinal' ? `Semifinal · ${m.leg === 1 ? 'Ida' : 'Vuelta'}` : 'Final',
+  };
+
   const overall = emptyRecord();
   const clasico = emptyRecord();
   const byCompetition = [];
+  const clasicoMatches = [];
 
   for (const comp of COMPETITIONS) {
     const rows = await competitionRows(db, comp.table, clubId, fromSeason);
@@ -63,10 +72,26 @@ async function getCareerStats(db) {
       const isHome = m.home_club_id === clubId;
       addResult(record, isHome, m.home_goals, m.away_goals);
       addResult(overall, isHome, m.home_goals, m.away_goals);
-      if (isRivalryPair(m.home_name, m.away_name)) addResult(clasico, isHome, m.home_goals, m.away_goals);
+      if (isRivalryPair(m.home_name, m.away_name)) {
+        addResult(clasico, isHome, m.home_goals, m.away_goals);
+        const goalsFor = isHome ? m.home_goals : m.away_goals;
+        const goalsAgainst = isHome ? m.away_goals : m.home_goals;
+        clasicoMatches.push({
+          seasonYear: m.season_year,
+          competition: comp.label,
+          roundLabel: ROUND_LABEL[comp.table](m),
+          isHome,
+          rivalName: isHome ? m.away_name : m.home_name,
+          goalsFor,
+          goalsAgainst,
+          resultTag: goalsFor > goalsAgainst ? 'win' : goalsFor < goalsAgainst ? 'loss' : 'draw',
+        });
+      }
     }
     byCompetition.push({ label: comp.label, ...record });
   }
+
+  clasicoMatches.sort((a, b) => b.seasonYear - a.seasonYear);
 
   const friendlyRows = await competitionRows(db, 'friendly_matches', clubId, fromSeason);
   const friendlies = emptyRecord();
@@ -89,6 +114,7 @@ async function getCareerStats(db) {
     managerName: career.manager_name,
     overall,
     clasico,
+    clasicoMatches,
     friendlies,
     byCompetition,
     titles,
