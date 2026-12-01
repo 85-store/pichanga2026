@@ -908,6 +908,83 @@ function renderSuperCopaData(data) {
   }
 }
 
+async function renderFriendliesView() {
+  mainView.innerHTML = partidosTabBarHtml('amistosos') + '<div class="empty-state">Cargando…</div>';
+  const pending = await api('/friendlies');
+  renderFriendliesData(pending);
+}
+
+function friendlyEntryHtml(m) {
+  const myClub = m.isHome ? clubById(m.home_club_id) : clubById(m.away_club_id);
+  const rivalClub = m.isHome ? clubById(m.away_club_id) : clubById(m.home_club_id);
+  return `
+    <div class="calendar-entry">
+      <div class="calendar-entry-head">
+        <span class="calendar-entry-comp">🤝 Amistoso</span>
+      </div>
+      <div class="fixture-row">
+        <div class="fx-team">${crestImg(myClub || { crest_url: m.home_crest }, 22)} ${escapeHtml((myClub && (myClub.short_name || myClub.name)) || m.home_name)}</div>
+        <div class="fx-score">${m.isHome ? 'Local' : 'Visita'}</div>
+        <div class="fx-team away">${escapeHtml((rivalClub && (rivalClub.short_name || rivalClub.name)) || m.away_name)} ${crestImg(rivalClub || { crest_url: m.away_crest }, 22)}</div>
+      </div>
+      <div class="calendar-entry-foot">
+        <button class="watch-btn" data-watch-kind="amistoso" data-watch-id="${m.id}">▶ Ver</button>
+      </div>
+    </div>`;
+}
+
+function renderFriendliesData(pending) {
+  const myClubId = state.career && state.career.club_id;
+  const rivalOptions = (state.clubs || [])
+    .filter((c) => c.id !== myClubId)
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((c) => `<option value="${c.id}">${escapeHtml(c.name)} (${escapeHtml(c.division)})</option>`)
+    .join('');
+
+  mainView.innerHTML = `
+    ${partidosTabBarHtml('amistosos')}
+    <div class="view-header">
+      <div><h1>🤝 Amistosos</h1><div class="sub">Desafía a cualquier club a un amistoso. El rival puede aceptar o no.</div></div>
+    </div>
+    <div class="view-toolbar" style="gap:8px;align-items:center;display:flex">
+      <select id="friendly-opponent-select">${rivalOptions}</select>
+      <button class="sim-btn" id="friendly-request-btn">Proponer amistoso</button>
+    </div>
+    <div class="partidos-calendar-col">
+      ${pending.length ? pending.map(friendlyEntryHtml).join('') : '<div class="empty-state">No tienes amistosos pendientes. Proponle uno a algún club.</div>'}
+    </div>`;
+
+  wirePartidosTabBar();
+  const btn = document.getElementById('friendly-request-btn');
+  if (btn) {
+    btn.addEventListener('click', async () => {
+      const select = document.getElementById('friendly-opponent-select');
+      const opponentClubId = Number(select.value);
+      if (!opponentClubId) return;
+      btn.disabled = true;
+      btn.textContent = 'Esperando respuesta…';
+      try {
+        const result = await api('/friendlies/request', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ opponentClubId }),
+        });
+        if (result.accepted) {
+          alert(`¡${result.opponentName} aceptó el amistoso!`);
+        } else {
+          alert(`${result.opponentName} rechazó tu propuesta de amistoso.`);
+        }
+        const fresh = await api('/friendlies');
+        renderFriendliesData(fresh);
+      } catch (e) {
+        alert('Error al proponer el amistoso: ' + e.message);
+        btn.disabled = false;
+        btn.textContent = 'Proponer amistoso';
+      }
+    });
+  }
+}
+
 const MARKET_FILTER_STATE = { q: '', ageMin: '', ageMax: '', nationality: '', position: '', clubId: '', priceMin: '', priceMax: '' };
 let marketNationalityOptions = null;
 
@@ -1237,6 +1314,7 @@ const PARTIDOS_TABS = [
   { key: 'copa', label: '🏅 Copa Chile' },
   { key: 'copa-liga', label: '🏆 Copa de la Liga' },
   { key: 'supercopa', label: '⭐ Supercopa' },
+  { key: 'amistosos', label: '🤝 Amistosos' },
 ];
 
 function partidosTabBarHtml(active) {
@@ -1262,6 +1340,8 @@ function renderPartidosView(tab) {
     renderCopaLigaView();
   } else if (state.partidosTab === 'supercopa') {
     renderSuperCopaView();
+  } else if (state.partidosTab === 'amistosos') {
+    renderFriendliesView();
   } else {
     state.partidosTab = 'calendario';
     renderCalendarTab();

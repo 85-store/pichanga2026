@@ -98,9 +98,13 @@ function buildMatchRouter() {
       const career = await getCareer(db);
       if (!career) return res.status(400).json({ error: 'No hay partida activa.' });
       const table =
-        { league: 'fixtures', copa: 'copa_matches', supercopa: 'super_copa_matches', 'copa-liga': 'copa_liga_matches' }[
-          req.params.kind
-        ] || 'fixtures';
+        {
+          league: 'fixtures',
+          copa: 'copa_matches',
+          supercopa: 'super_copa_matches',
+          'copa-liga': 'copa_liga_matches',
+          amistoso: 'friendly_matches',
+        }[req.params.kind] || 'fixtures';
       const row = await db.prepare(`SELECT * FROM ${table} WHERE id = ?`).get(Number(req.params.id));
       if (!row) return res.status(404).json({ error: 'Partido no encontrado.' });
       const clubId = career.club_id;

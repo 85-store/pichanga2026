@@ -58,7 +58,13 @@ const INSPIRE_BOOST_FIELD = 14;
 const INSPIRE_BOOST_GK = 24;
 const INSPIRE_RATING_CAP = 99;
 
-const TABLE_BY_KIND = { league: 'fixtures', copa: 'copa_matches', supercopa: 'super_copa_matches', 'copa-liga': 'copa_liga_matches' };
+const TABLE_BY_KIND = {
+  league: 'fixtures',
+  copa: 'copa_matches',
+  supercopa: 'super_copa_matches',
+  'copa-liga': 'copa_liga_matches',
+  amistoso: 'friendly_matches',
+};
 
 // Las sesiones se indexan tambien por uid: dos usuarios distintos pueden
 // tener, cada uno en su propia base, un fixture/partido con el mismo id (cada
@@ -963,6 +969,11 @@ async function finalize(db, session, opts) {
   } else if (session.kind === 'copa-liga') {
     finalizeStmts.push({
       sql: `UPDATE copa_liga_matches SET home_goals = ?, away_goals = ?, played = 1, decided_by_penalties = ?, winner_club_id = ? WHERE id = ?`,
+      args: [session.home.goals, session.away.goals, decidedByPenalties, winnerClubId, session.rowId],
+    });
+  } else if (session.kind === 'amistoso') {
+    finalizeStmts.push({
+      sql: `UPDATE friendly_matches SET home_goals = ?, away_goals = ?, played = 1, decided_by_penalties = ?, winner_club_id = ? WHERE id = ?`,
       args: [session.home.goals, session.away.goals, decidedByPenalties, winnerClubId, session.rowId],
     });
   } else {

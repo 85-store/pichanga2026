@@ -45,6 +45,7 @@ const {
   getSentOffers,
 } = require('../engine/market');
 const { getEuropeanOffers, acceptEuropeanOffer, declineEuropeanOffer } = require('../engine/european-offers');
+const { requestFriendly, getPendingFriendlies } = require('../engine/friendlies');
 
 function buildApiRouter() {
   const router = express.Router();
@@ -808,6 +809,28 @@ function buildApiRouter() {
     try {
       const db = req.db;
       const result = await declineEuropeanOffer(db, Number(req.params.id));
+      res.json(result);
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  // Amistosos: el usuario puede desafiar a cualquier club activo; el rival
+  // puede aceptar o no (ver friendlies.js). No depende del mercado de pases.
+  router.get('/friendlies', async (req, res) => {
+    try {
+      const db = req.db;
+      res.json(await getPendingFriendlies(db));
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  router.post('/friendlies/request', async (req, res) => {
+    try {
+      const db = req.db;
+      const seasonYear = await getCurrentSeasonYear(db);
+      const result = await requestFriendly(db, Number(req.body.opponentClubId), seasonYear);
       res.json(result);
     } catch (err) {
       res.status(400).json({ error: err.message });

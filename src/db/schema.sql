@@ -270,6 +270,24 @@ CREATE TABLE IF NOT EXISTS european_offers (
 );
 CREATE INDEX IF NOT EXISTS idx_european_offers_player ON european_offers(player_id, status);
 
+-- Amistosos: el usuario puede desafiar a cualquier club activo; solo si
+-- acepta (ver friendlies.js) queda una fila aqui, jugable igual que
+-- cualquier otro partido (motor en vivo, kind='amistoso'). No forma parte del
+-- calendario obligatorio de las 4 competiciones nacionales.
+CREATE TABLE IF NOT EXISTS friendly_matches (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  season_year INTEGER NOT NULL,
+  home_club_id INTEGER NOT NULL REFERENCES clubs(id),
+  away_club_id INTEGER NOT NULL REFERENCES clubs(id),
+  home_goals INTEGER,
+  away_goals INTEGER,
+  played INTEGER NOT NULL DEFAULT 0,
+  decided_by_penalties INTEGER NOT NULL DEFAULT 0,
+  winner_club_id INTEGER REFERENCES clubs(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_friendly_matches_pending ON friendly_matches(season_year, played);
+
 -- Panel de MEDIOS: opiniones ficticias generadas por la simulacion sobre los
 -- partidos y fichajes del club que dirige el usuario (nunca declaraciones
 -- reales de las personas en las que se inspiran los personajes).
