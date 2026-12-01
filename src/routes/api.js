@@ -46,6 +46,7 @@ const {
 } = require('../engine/market');
 const { getEuropeanOffers, acceptEuropeanOffer, declineEuropeanOffer } = require('../engine/european-offers');
 const { requestFriendly, getPendingFriendlies } = require('../engine/friendlies');
+const { getCareerStats } = require('../engine/career-stats');
 
 function buildApiRouter() {
   const router = express.Router();
@@ -835,6 +836,16 @@ function buildApiRouter() {
       res.json(result);
     } catch (err) {
       res.status(400).json({ error: err.message });
+    }
+  });
+
+  router.get('/career/stats', async (req, res) => {
+    try {
+      const db = req.db;
+      const stats = await getCareerStats(db);
+      res.json(stats);
+    } catch (err) {
+      res.status(500).json({ error: err.message });
     }
   });
 
