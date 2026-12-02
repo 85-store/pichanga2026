@@ -1068,7 +1068,7 @@ function showClasicoResult(summary, clasicoGroup, onContinue) {
   const lost = managedGoals < rivalGoals;
   const resultImg = won ? `${clasicoGroup.folder}/ganaste.jpg` : lost ? `${clasicoGroup.folder}/perdiste.jpg` : null;
   const resultLabel = won ? '¡GANASTE EL CLÁSICO!' : lost ? 'PERDISTE EL CLÁSICO' : 'EMPATE EN EL CLÁSICO';
-  const scorerLine = (s) => `${escHtml(s.scorer)}${s.assist ? ' (asist. ' + escHtml(s.assist) + ')' : ''}`;
+  const scorerLine = (s) => `${escHtml(s.scorer)} ${s.minute != null ? s.minute + "'" : ''}${s.assist ? ' (asist. ' + escHtml(s.assist) + ')' : ''}`;
 
   const backdrop = document.createElement('div');
   backdrop.className = 'summary-modal-backdrop';
@@ -1101,7 +1101,7 @@ function showRegularSummary(summary) {
   const backdrop = document.createElement('div');
   backdrop.className = 'summary-modal-backdrop';
   const { home, away } = mx.view;
-  const scorerLine = (s) => `${escHtml(s.scorer)}${s.assist ? ' (asist. ' + escHtml(s.assist) + ')' : ''}`;
+  const scorerLine = (s) => `${escHtml(s.scorer)} ${s.minute != null ? s.minute + "'" : ''}${s.assist ? ' (asist. ' + escHtml(s.assist) + ')' : ''}`;
   backdrop.innerHTML = `
     <div class="summary-modal">
       <h2>${escHtml(home.shortName || home.name)} ${summary.homeGoals} - ${summary.awayGoals} ${escHtml(away.shortName || away.name)}</h2>

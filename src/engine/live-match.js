@@ -703,7 +703,7 @@ function registerGoal(session, side, scorer, events, minute, isPenalty) {
       assister = weightedPick(weighted);
     }
   }
-  session.scorers[side].push({ scorer, assister });
+  session.scorers[side].push({ scorer, assister, minute });
   events.push({
     minute,
     type: 'gol',
@@ -1037,8 +1037,8 @@ async function finalize(db, session, opts) {
     winnerClubId,
     championTitle,
     scorers: {
-      home: session.scorers.home.map((s) => ({ scorer: s.scorer.full_name, assist: s.assister ? s.assister.full_name : null })),
-      away: session.scorers.away.map((s) => ({ scorer: s.scorer.full_name, assist: s.assister ? s.assister.full_name : null })),
+      home: session.scorers.home.map((s) => ({ scorer: s.scorer.full_name, assist: s.assister ? s.assister.full_name : null, minute: s.minute })),
+      away: session.scorers.away.map((s) => ({ scorer: s.scorer.full_name, assist: s.assister ? s.assister.full_name : null, minute: s.minute })),
     },
     cards: session.cards.map((c) => ({ player: c.player.full_name, type: c.type })),
     injuries: session.injuries.map((i) => ({ player: i.player.full_name, injury: i.injury.injuryType, severity: i.injury.severity })),
