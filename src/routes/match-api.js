@@ -217,6 +217,18 @@ function buildMatchRouter() {
     }
   });
 
+  router.post('/:kind/:id/reposition', async (req, res) => {
+    try {
+      const db = req.db;
+      const managedClubId = await liveMatch.getManagedClubId(req.uid, db, req.params.kind, Number(req.params.id));
+      const { side, playerAId, playerBId } = req.body;
+      const view = await liveMatch.repositionPlayers(req.uid, db, req.params.kind, Number(req.params.id), side, playerAId, playerBId, managedClubId);
+      res.json(view);
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
   router.post('/:kind/:id/penalty', async (req, res) => {
     try {
       const db = req.db;

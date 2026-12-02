@@ -1334,6 +1334,40 @@ async function substitute(uid, db, kind, id, side, outPlayerId, inPlayerId, mana
   return publicView(session);
 }
 
+// Cambiar de posicion a dos jugadores propios en cancha, en caliente durante
+// el partido (distinto de un cambio: ninguno sale, solo intercambian rol).
+// Se intercambian "position" (el rol en español que pesa en TODAS las
+// formulas de simulacion del motor: remates, atajadas, duelos, marcaje) y
+// "slot" (su ubicacion/grupo en la cancha) entre ambos - solo en esta sesion
+// en memoria, igual que inspirePlayer, nunca toca la tabla players. No se
+// permite mover al arquero: dejaria al equipo sin arquero o con dos.
+async function repositionPlayers(uid, db, kind, id, side, playerAId, playerBId, managedClubId) {
+  const session = await getSession(db, uid, kind, id);
+  if (!session) throw new Error('No hay un partido en curso para este fixture.');
+  if (session.finished) throw new Error('El partido ya terminó.');
+  const target = session[side];
+  if (!target) throw new Error('Equipo invalido.');
+  assertControlsSide(session, side, managedClubId);
+
+  if (Number(playerAId) === Number(playerBId)) throw new Error('Elige dos jugadores distintos.');
+  const playerA = target.lineup.find((p) => p.id === Number(playerAId) && p.onField);
+  const playerB = target.lineup.find((p) => p.id === Number(playerBId) && p.onField);
+  if (!playerA || !playerB) throw new Error('Jugador no disponible para cambiar de posición.');
+  if (playerA.position === 'Portero' || playerB.position === 'Portero') {
+    throw new Error('No puedes cambiar de posición al arquero.');
+  }
+
+  const position = playerA.position;
+  const slot = playerA.slot;
+  playerA.position = playerB.position;
+  playerA.slot = playerB.slot;
+  playerB.position = position;
+  playerB.slot = slot;
+
+  await saveSession(db, session.key, session);
+  return publicView(session);
+}
+
 // "Inspirar jugador": el usuario elige, una sola vez por partido, a un
 // jugador de su propio equipo para que tenga un partidazo. Sube su rating
 // EFECTIVO (el que usan todas las formulas del motor: remates, atajadas,
@@ -1383,6 +1417,7 @@ module.exports = {
   advance,
   setTactics,
   substitute,
+  repositionPlayers,
   getState,
   resolvePenalty,
   shootoutKick,
