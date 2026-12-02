@@ -105,7 +105,14 @@ async function playMatch(db, seasonYear, fixtureId, homeClubId, awayClubId) {
     events: result.events,
   });
 
-  return { fixtureId, homeClubId, awayClubId, homeGoals: result.homeGoals, awayGoals: result.awayGoals };
+  return {
+    fixtureId,
+    homeClubId,
+    awayClubId,
+    homeGoals: result.homeGoals,
+    awayGoals: result.awayGoals,
+    events: result.events,
+  };
 }
 
 // excludeClubId: el club que dirige el usuario nunca se resuelve con el motor

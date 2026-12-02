@@ -409,6 +409,7 @@ function renderMatchShell() {
 
         <div class="side-col">
           <div class="stats-panel" id="stats-panel"></div>
+          <div class="ticker-panel" id="ticker-panel"></div>
           <div class="events-panel"><h4>Eventos</h4><div class="events-feed" id="events-feed"></div></div>
           <div class="tactics-panel">
             <h4>Táctica — ${escHtml(mx.controlSide === 'home' ? (home.shortName || home.name) : (away.shortName || away.name))}</h4>
@@ -452,6 +453,7 @@ function renderMatchShell() {
   renderInspireForm();
   renderRepositionForm();
   renderStats();
+  renderTicker();
 
   if (window.startCrowdAmbience) window.startCrowdAmbience();
   if (window.playSfx) window.playSfx('whistle');
@@ -526,6 +528,7 @@ function handleAdvanceResult(res, skipAnimation) {
   }
   if (res.view) mx.view = res.view;
   renderStats();
+  renderTicker();
   renderInspireForm();
   renderRepositionForm();
 
@@ -867,6 +870,32 @@ function pushEventToFeed(ev, skipAnimation) {
   if (skipAnimation) return;
   const sfx = eventSfxFor(ev);
   if (sfx && window.playSfx) window.playSfx(sfx);
+}
+
+function renderTicker() {
+  const panel = document.getElementById('ticker-panel');
+  if (!panel) return;
+  const ticker = mx.view && mx.view.ticker;
+  if (!ticker || !ticker.length) {
+    panel.innerHTML = '';
+    panel.style.display = 'none';
+    return;
+  }
+  panel.style.display = '';
+  panel.innerHTML = `
+    <h4>Otros partidos</h4>
+    <div class="ticker-list">
+      ${ticker
+        .map(
+          (m) => `
+        <div class="ticker-row">
+          <span class="ticker-team">${crest(m.home.crestUrl, 18)}<span class="ticker-name">${escHtml(m.home.shortName || m.home.name)}</span></span>
+          <span class="ticker-score">${m.homeScore} - ${m.awayScore}</span>
+          <span class="ticker-team away"><span class="ticker-name">${escHtml(m.away.shortName || m.away.name)}</span>${crest(m.away.crestUrl, 18)}</span>
+        </div>`
+        )
+        .join('')}
+    </div>`;
 }
 
 function renderStats() {

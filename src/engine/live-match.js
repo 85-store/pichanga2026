@@ -218,6 +218,26 @@ function publicShootout(session) {
   };
 }
 
+// Revela los goles de los "otros partidos" (ticker) solo hasta el minuto
+// actual del partido en vivo del usuario, para que se sientan simultaneos en
+// vez de aparecer resueltos de golpe - aunque, a diferencia del partido del
+// usuario, esos otros partidos ya estan resueltos de antemano por el motor
+// rapido (ver simulateRestOfRound en match-api.js); solo se van revelando.
+function publicTicker(session) {
+  if (!session.ticker) return null;
+  return session.ticker.map((m) => {
+    const revealed = m.goals.filter((g) => g.minute <= session.minute);
+    return {
+      fixtureId: m.fixtureId,
+      home: m.home,
+      away: m.away,
+      homeScore: revealed.filter((g) => g.side === 'home').length,
+      awayScore: revealed.filter((g) => g.side === 'away').length,
+      goals: revealed,
+    };
+  });
+}
+
 function publicView(session) {
   return {
     kind: session.kind,
@@ -236,6 +256,7 @@ function publicView(session) {
     pendingPenalty: session.pendingPenalty ? { side: session.pendingPenalty.side } : null,
     shootout: publicShootout(session),
     inspiredUsed: !!session.inspiredUsed,
+    ticker: publicTicker(session),
   };
 }
 
@@ -374,6 +395,10 @@ async function startMatch(uid, db, kind, id, seasonYear, options) {
     scorers: { home: [], away: [] },
     cards: [],
     injuries: [],
+    // Se completa despues, en segundo plano, cuando simulateRestOfRound (en
+    // match-api.js) termine de resolver los demas partidos de esta misma
+    // jornada - ver attachTicker mas abajo.
+    ticker: null,
   };
 
   session.crowdTension = {
@@ -384,6 +409,19 @@ async function startMatch(uid, db, kind, id, seasonYear, options) {
   computePositions(session, null, 'armado');
   await saveSession(db, key, session);
   return { view: publicView(session), frames: [frameAt(session, 0, null, null, [])] };
+}
+
+// Adjunta a una sesion de partido en vivo ya en curso el resultado de los
+// demas partidos de su misma jornada (resueltos en segundo plano por
+// simulateRestOfRound en match-api.js), para que el ticker de "otros
+// partidos" de la vista del usuario tenga datos para mostrar. Si la sesion ya
+// termino o fue cerrada antes de que esto corriera, no hay nada que hacer.
+async function attachTicker(uid, db, kind, id, ticker) {
+  const key = sessionKey(uid, kind, id);
+  const session = await loadSession(db, key);
+  if (!session || session.finished) return;
+  session.ticker = ticker;
+  await saveSession(db, key, session);
 }
 
 function effectiveStrength(side) {
@@ -1425,4 +1463,5 @@ module.exports = {
   resolveIncident,
   inspirePlayer,
   getManagedClubId,
+  attachTicker,
 };

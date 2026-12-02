@@ -113,17 +113,22 @@ async function simulateMatch(homePlayers, awayPlayers, ctx) {
 
   const events = { homeScorers: [], awayScorers: [], cards: [] };
 
+  // El motor rapido resuelve el partido entero de una vez (no minuto a
+  // minuto como el motor en vivo), asi que el minuto de cada gol es solo una
+  // asignacion plausible, no un resultado de una simulacion real - alcanza
+  // para el ticker de "otros partidos" (src/public/match.js), que solo
+  // necesita revelar goles progresivamente, no reproducirlos con precision.
   for (let i = 0; i < homeGoals; i++) {
     const scorer = pickScorer(homeLineup);
     if (!scorer) continue;
     const assister = pickAssister(homeLineup, scorer);
-    events.homeScorers.push({ scorer, assister });
+    events.homeScorers.push({ scorer, assister, minute: randInt(1, 90) });
   }
   for (let i = 0; i < awayGoals; i++) {
     const scorer = pickScorer(awayLineup);
     if (!scorer) continue;
     const assister = pickAssister(awayLineup, scorer);
-    events.awayScorers.push({ scorer, assister });
+    events.awayScorers.push({ scorer, assister, minute: randInt(1, 90) });
   }
 
   events.cards.push(...maybeCard(homeLineup), ...maybeCard(awayLineup));
