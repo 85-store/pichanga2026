@@ -182,6 +182,10 @@ function showLineupPicker(kind, id, roster, saved) {
   // indice al cambiar de formacion, en vez de recalcularse solo.
   let manualSlots = null;
   let pickedSlotIndex = null;
+  // Por defecto se siguen todos los otros partidos de la fecha (mismo
+  // comportamiento de siempre); el usuario puede destildar los que no le
+  // interesen antes de arrancar.
+  const followSelected = new Set((roster.otherMatches || []).map((m) => m.fixtureId));
 
   function syncManualSlots() {
     const formationSlots = CLIENT_FORMATIONS[formation].slots;
@@ -267,12 +271,32 @@ function showLineupPicker(kind, id, roster, saved) {
         </div>
         <div class="lineup-list" id="lineup-list"></div>
       </div>
+      ${roster.otherMatches && roster.otherMatches.length ? `
+      <div class="other-matches-picker">
+        <h4>Otros partidos de la fecha a seguir</h4>
+        <div class="other-matches-list" id="other-matches-list">
+          ${roster.otherMatches.map((m) => `
+            <label class="other-match-row">
+              <input type="checkbox" data-fid="${m.fixtureId}" checked>
+              ${escHtml(m.home.shortName || m.home.name)} vs ${escHtml(m.away.shortName || m.away.name)}
+            </label>`).join('')}
+        </div>
+      </div>` : ''}
       <div class="lineup-actions">
         <button class="ctl-btn" id="lineup-auto-btn">Auto-completar</button>
         <button class="ctl-btn primary" id="lineup-start-btn">Iniciar partido</button>
       </div>
     </div>
   </div>`;
+
+  if (roster.otherMatches && roster.otherMatches.length) {
+    document.getElementById('other-matches-list').querySelectorAll('input[type=checkbox]').forEach((cb) => {
+      cb.addEventListener('change', () => {
+        const fid = Number(cb.dataset.fid);
+        if (cb.checked) followSelected.add(fid); else followSelected.delete(fid);
+      });
+    });
+  }
 
   function updateCount() {
     // Si el club no tiene ningun portero disponible (todos lesionados/retirados),
@@ -329,7 +353,11 @@ function showLineupPicker(kind, id, roster, saved) {
     try {
       const res = await matchApi(kind, id, '/start', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ lineup: [...selected], formation }),
+        body: JSON.stringify({
+          lineup: [...selected],
+          formation,
+          followFixtureIds: roster.otherMatches && roster.otherMatches.length ? [...followSelected] : undefined,
+        }),
       });
       if (res.stadiumFire) {
         matchRoot.innerHTML = '';

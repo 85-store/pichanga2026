@@ -12,7 +12,7 @@ const { maybeStadiumFire, forfeitHomeMatch, TABLE_BY_KIND: FIRE_TABLE_BY_KIND } 
 // Simula de inmediato (motor rapido) el resto de los partidos de la misma
 // jornada/ronda que el que el usuario va a ver interactivamente, para que esos
 // resultados queden listos y se muestren abajo mientras ve su propio partido.
-async function simulateRestOfRound(db, kind, id, seasonYear, managedClubId, uid) {
+async function simulateRestOfRound(db, kind, id, seasonYear, managedClubId, uid, followFixtureIds) {
   if (kind === 'league') {
     const fixture = await db.prepare('SELECT * FROM fixtures WHERE id = ?').get(id);
     if (!fixture) return;
@@ -21,12 +21,24 @@ async function simulateRestOfRound(db, kind, id, seasonYear, managedClubId, uid)
         `SELECT * FROM fixtures WHERE season_year = ? AND division = ? AND jornada = ? AND played = 0 AND id != ?`
       )
       .all(fixture.season_year, fixture.division, fixture.jornada, id);
+
+    // followFixtureIds: los partidos que el usuario eligio seguir en el
+    // ticker (ver roster y el selector en la planilla previa). Si no vino
+    // (otros tipos de llamada) se sigue mostrando todo, como antes; si vino
+    // vacio es que el usuario no quiso seguir ninguno.
+    const followSet = Array.isArray(followFixtureIds) ? new Set(followFixtureIds) : null;
+    // Los elegidos se simulan primero para que el ticker tenga datos lo antes
+    // posible: si no, con una jornada larga el partido del usuario puede
+    // terminar (y cerrar la sesion) antes de que le toque el turno al
+    // partido que en realidad le interesaba seguir (ver attachTicker).
+    const ordered = followSet ? [...siblings].sort((a, b) => (followSet.has(b.id) ? 1 : 0) - (followSet.has(a.id) ? 1 : 0)) : siblings;
+
     // Se junta el resultado de cada partido (con el minuto de cada gol) para
     // alimentar el ticker de "otros partidos" del propio partido en vivo del
     // usuario (ver attachTicker en live-match.js) - el motor rapido ya
     // asigna un minuto plausible a cada gol (src/engine/match.js).
     const ticker = [];
-    for (const f of siblings) {
+    for (const f of ordered) {
       const home = await db.prepare('SELECT name, short_name, crest_url FROM clubs WHERE id = ?').get(f.home_club_id);
       const away = await db.prepare('SELECT name, short_name, crest_url FROM clubs WHERE id = ?').get(f.away_club_id);
       const match = await playMatch(db, seasonYear, f.id, f.home_club_id, f.away_club_id);
@@ -39,8 +51,12 @@ async function simulateRestOfRound(db, kind, id, seasonYear, managedClubId, uid)
           ...match.events.awayScorers.map((s) => ({ side: 'away', minute: s.minute, scorer: s.scorer.full_name })),
         ].sort((a, b) => a.minute - b.minute),
       });
+      // Se adjunta de a poco (no solo al final) para que los partidos
+      // elegidos aparezcan apenas esten listos, en vez de esperar a que se
+      // resuelva toda la jornada entera.
+      const visible = followSet ? ticker.filter((m) => followSet.has(m.fixtureId)) : ticker;
+      if (visible.length) await liveMatch.attachTicker(uid, db, kind, id, visible);
     }
-    if (ticker.length) await liveMatch.attachTicker(uid, db, kind, id, ticker);
   } else if (kind === 'copa') {
     const match = await db.prepare('SELECT * FROM copa_matches WHERE id = ?').get(id);
     if (!match) return;
@@ -133,7 +149,31 @@ function buildMatchRouter() {
       const players = await db
         .prepare("SELECT id, full_name, position, rating, shirt_number FROM players WHERE club_id = ? AND status = 'activo' ORDER BY position, rating DESC")
         .all(clubId);
-      res.json({ clubId, players });
+
+      // Partidos de la misma jornada que se van a simular en paralelo al del
+      // usuario (ver simulateRestOfRound mas abajo), para que elija en la
+      // planilla previa cuales quiere seguir en el ticker en vivo.
+      let otherMatches = null;
+      if (req.params.kind === 'league') {
+        const siblings = await db
+          .prepare(
+            `SELECT id, home_club_id, away_club_id FROM fixtures
+             WHERE season_year = ? AND division = ? AND jornada = ? AND played = 0 AND id != ?
+             ORDER BY id`
+          )
+          .all(row.season_year, row.division, row.jornada, Number(req.params.id));
+        otherMatches = [];
+        for (const f of siblings) {
+          const home = await db.prepare('SELECT name, short_name, crest_url FROM clubs WHERE id = ?').get(f.home_club_id);
+          const away = await db.prepare('SELECT name, short_name, crest_url FROM clubs WHERE id = ?').get(f.away_club_id);
+          otherMatches.push({
+            fixtureId: f.id,
+            home: { name: home.name, shortName: home.short_name, crestUrl: home.crest_url },
+            away: { name: away.name, shortName: away.short_name, crestUrl: away.crest_url },
+          });
+        }
+      }
+      res.json({ clubId, players, otherMatches });
     } catch (err) {
       res.status(400).json({ error: err.message });
     }
@@ -147,7 +187,7 @@ function buildMatchRouter() {
         return res.status(400).json({ error: 'Fuiste despedido. Esta partida terminó.' });
       }
       const seasonYear = await getCurrentSeasonYear(db);
-      const { lineup, formation } = req.body || {};
+      const { lineup, formation, followFixtureIds } = req.body || {};
       const managedClubId = career ? career.club_id : null;
       await assertPlaysInOrder(db, req.params.kind, Number(req.params.id), managedClubId);
 
@@ -192,7 +232,15 @@ function buildMatchRouter() {
       // esperar a que TODOS los demas partidos de la fecha terminen de
       // simularse solo para poder arrancar el suyo (req.db es un handle
       // cacheado por uid+slot, sigue valido despues de responder).
-      simulateRestOfRound(db, req.params.kind, Number(req.params.id), seasonYear, managedClubId, req.uid).catch((err) => {
+      simulateRestOfRound(
+        db,
+        req.params.kind,
+        Number(req.params.id),
+        seasonYear,
+        managedClubId,
+        req.uid,
+        Array.isArray(followFixtureIds) ? followFixtureIds : null
+      ).catch((err) => {
         console.error('simulateRestOfRound fallo en segundo plano:', err);
       });
     } catch (err) {
