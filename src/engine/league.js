@@ -1,7 +1,7 @@
 // Motor de liga: calendario, simulacion de jornadas, tabla de posiciones y
 // ascenso/descenso real entre Primera A y Primera B al cerrar la temporada.
 const { generateRoundRobin } = require('./fixtures');
-const { simulateMatch } = require('./match');
+const { simulateMatch, decidePenalties } = require('./match');
 const { recordMatchStats } = require('./finalize-match');
 const { tickInjuriesOneWeek } = require('./injuries');
 
@@ -179,29 +179,114 @@ async function simulateRemainingLeague(db, seasonYear, { deadline } = {}) {
   return all;
 }
 
+// Juega un partido de definicion suelto (no ligado a ninguna fecha del
+// calendario): si termina empatado se define por penales, igual que una
+// llave de Copa. Siempre se resuelve con el motor rapido (nunca en vivo,
+// aunque el club del usuario este en la definicion) - mismo criterio que ya
+// usa la Supercopa para sus partidos, que tampoco se juegan interactivamente.
+async function playTitleDecider(db, seasonYear, homeClubId, awayClubId) {
+  const homePlayers = await db
+    .prepare("SELECT * FROM players WHERE club_id = ? AND status IN ('activo','lesionado')")
+    .all(homeClubId);
+  const awayPlayers = await db
+    .prepare("SELECT * FROM players WHERE club_id = ? AND status IN ('activo','lesionado')")
+    .all(awayClubId);
+  const result = await simulateMatch(homePlayers, awayPlayers, { db, seasonYear, homeClubId, awayClubId });
+
+  let winnerClubId;
+  let decidedByPenalties = false;
+  if (result.homeGoals !== result.awayGoals) {
+    winnerClubId = result.homeGoals > result.awayGoals ? homeClubId : awayClubId;
+  } else {
+    decidedByPenalties = true;
+    winnerClubId = decidePenalties(result.homeStrength, result.awayStrength) === 'home' ? homeClubId : awayClubId;
+  }
+
+  await recordMatchStats(db, seasonYear, homeClubId, awayClubId, {
+    homeGoals: result.homeGoals,
+    awayGoals: result.awayGoals,
+    homeLineup: result.homeLineup,
+    awayLineup: result.awayLineup,
+    events: result.events,
+  });
+
+  return { homeClubId, awayClubId, homeGoals: result.homeGoals, awayGoals: result.awayGoals, winnerClubId, decidedByPenalties };
+}
+
+// Arma una llave de eliminacion directa entre los clubes empatados en puntos
+// en la punta de la tabla (lo normal es que sean 2, pero si llegan a ser mas
+// se emparejan de a pares por orden de la tabla - el que queda solo en una
+// ronda impar pasa directo a la siguiente, como un bye). Devuelve el ganador
+// final y el detalle de cada partido jugado, para mostrarlo en el resumen de
+// fin de temporada.
+async function resolveChampionTie(db, seasonYear, tiedRows) {
+  let round = tiedRows;
+  const matches = [];
+  while (round.length > 1) {
+    const next = [];
+    for (let i = 0; i < round.length; i += 2) {
+      if (i + 1 >= round.length) {
+        next.push(round[i]);
+        continue;
+      }
+      const home = round[i];
+      const away = round[i + 1];
+      const played = await playTitleDecider(db, seasonYear, home.club_id, away.club_id);
+      const winnerRow = played.winnerClubId === home.club_id ? home : away;
+      matches.push({
+        home: home.name,
+        away: away.name,
+        homeGoals: played.homeGoals,
+        awayGoals: played.awayGoals,
+        decidedByPenalties: played.decidedByPenalties,
+        winner: winnerRow.name,
+      });
+      next.push(winnerRow);
+    }
+    round = next;
+  }
+  return { winner: round[0], matches };
+}
+
 // Aplica ascenso/descenso real: ultimos 2 de Primera A bajan, primeros 2 de
-// Primera B suben, e inscribe el campeon de cada division en club_titles.
+// Primera B suben, e inscribe el campeon de cada division en club_titles. Si
+// dos o mas clubes llegan empatados en puntos a la punta de la tabla, el
+// titulo ya no se reparte por diferencia de gol: se define jugando (ver
+// resolveChampionTie).
 async function applyPromotionRelegation(db, seasonYear) {
   const tableA = await getStandings(db, seasonYear, 'Primera A');
   const tableB = await getStandings(db, seasonYear, 'Primera B');
 
-  const events = { champion: null, relegated: [], promoted: [] };
+  const events = { champion: null, relegated: [], promoted: [], championPlayoff: null };
 
   if (tableA.length) {
+    const tied = tableA.filter((r) => r.pts === tableA[0].pts);
+    let championRow = tableA[0];
+    let runnerUpRow = tableA.length > 1 ? tableA[1] : null;
+
+    if (tied.length > 1) {
+      const { winner, matches } = await resolveChampionTie(db, seasonYear, tied);
+      championRow = winner;
+      events.championPlayoff = { tiedClubs: tied.map((r) => r.name), matches };
+      if (tied.length === 2) {
+        runnerUpRow = tied.find((r) => r.club_id !== championRow.club_id) || runnerUpRow;
+      }
+    }
+
     await db.prepare(`INSERT INTO club_titles (club_id, season_year, title_name) VALUES (?, ?, ?)`).run(
-      tableA[0].club_id,
+      championRow.club_id,
       seasonYear,
       'Campeón Primera A'
     );
-    events.champion = tableA[0].name;
-  }
+    events.champion = championRow.name;
 
-  if (tableA.length > 1) {
-    await db.prepare(`INSERT INTO club_titles (club_id, season_year, title_name) VALUES (?, ?, ?)`).run(
-      tableA[1].club_id,
-      seasonYear,
-      'Subcampeón Primera A'
-    );
+    if (runnerUpRow) {
+      await db.prepare(`INSERT INTO club_titles (club_id, season_year, title_name) VALUES (?, ?, ?)`).run(
+        runnerUpRow.club_id,
+        seasonYear,
+        'Subcampeón Primera A'
+      );
+    }
   }
 
   const toRelegate = tableA.slice(-RELEGATION_SPOTS);
@@ -231,4 +316,6 @@ module.exports = {
   isLeagueComplete,
   simulateRemainingLeague,
   applyPromotionRelegation,
+  playTitleDecider,
+  resolveChampionTie,
 };

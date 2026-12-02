@@ -1606,11 +1606,19 @@ function renderSeasonSummary(result) {
     result.superCopaChampion ? trophy('supercopa.png', '⭐', 'Supercopa', result.superCopaChampion) : '',
   ].filter(Boolean).join('');
 
+  const playoff = league.championPlayoff;
+  const playoffHtml = playoff
+    ? `<li>⚖️ Definición por el 1° puesto (empate en puntos entre ${playoff.tiedClubs.map(escapeHtml).join(', ')}): ${playoff.matches
+        .map((m) => `${escapeHtml(m.home)} ${m.homeGoals}-${m.awayGoals} ${escapeHtml(m.away)}${m.decidedByPenalties ? ' (penales)' : ''}`)
+        .join(' · ')} — campeón: ${escapeHtml(league.champion)}</li>`
+    : '';
+
   const leagueHtml = `
     <div class="summary-section">
       <h4>Liga y Copa</h4>
       ${trophies ? `<div class="trophy-row">${trophies}</div>` : ''}
       <ul>
+        ${playoffHtml}
         ${(league.relegated || []).map((n) => `<li>⬇️ Desciende a Primera B: ${escapeHtml(n)}</li>`).join('')}
         ${(league.promoted || []).map((n) => `<li>⬆️ Asciende a Primera A: ${escapeHtml(n)}</li>`).join('')}
       </ul>
