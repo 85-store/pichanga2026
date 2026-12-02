@@ -416,7 +416,20 @@ async function startMatch(uid, db, kind, id, seasonYear, options) {
 // simulateRestOfRound en match-api.js), para que el ticker de "otros
 // partidos" de la vista del usuario tenga datos para mostrar. Si la sesion ya
 // termino o fue cerrada antes de que esto corriera, no hay nada que hacer.
-async function attachTicker(uid, db, kind, id, ticker) {
+function attachTicker(uid, db, kind, id, ticker) {
+  return runQueued(sessionKey(uid, kind, id), () => attachTickerNow(uid, db, kind, id, ticker));
+}
+
+// Se corre encolado junto con advance()/resolvePenalty()/etc. (ver
+// sessionQueues) porque simulateRestOfRound (match-api.js) la llama varias
+// veces en segundo plano, repartidas en el tiempo mientras el usuario juega
+// su propio partido: sin la cola, un llamado que leyo la sesion ANTES de que
+// advance() dejara un penal/entretiempo pendiente podia terminar su computo
+// (playMatch, no instantaneo) y guardarla DESPUES, pisando con esa copia
+// vieja (sin el penal) el pendingPenalty/pause que advance() ya habia
+// guardado - dejando al usuario con el modal de penal abierto pero al
+// servidor pensando que no hay ninguno pendiente.
+async function attachTickerNow(uid, db, kind, id, ticker) {
   const key = sessionKey(uid, kind, id);
   const session = await loadSession(db, key);
   if (!session || session.finished) return;
@@ -1184,7 +1197,11 @@ async function advanceNow(uid, db, kind, id, minutes) {
 
 // Resuelve un penal pendiente (jugada en vivo, no tanda) con el jugador
 // elegido por el usuario; reanuda el partido de inmediato despues.
-async function resolvePenalty(uid, db, kind, id, playerId, managedClubId) {
+function resolvePenalty(uid, db, kind, id, playerId, managedClubId) {
+  return runQueued(sessionKey(uid, kind, id), () => resolvePenaltyNow(uid, db, kind, id, playerId, managedClubId));
+}
+
+async function resolvePenaltyNow(uid, db, kind, id, playerId, managedClubId) {
   const session = await getSession(db, uid, kind, id);
   if (!session) throw new Error('No hay un partido en curso para este fixture.');
   if (!session.pendingPenalty) throw new Error('No hay un penal pendiente para patear.');
@@ -1267,7 +1284,11 @@ async function shootoutKickNow(uid, db, kind, id, playerId, managedClubId) {
 
 // Resuelve un entretiempo pendiente: aplica el mensaje elegido por el usuario
 // para su lado y reanuda el partido (ya quedo en la segunda mitad).
-async function resolveHalftime(uid, db, kind, id, message, managedClubId) {
+function resolveHalftime(uid, db, kind, id, message, managedClubId) {
+  return runQueued(sessionKey(uid, kind, id), () => resolveHalftimeNow(uid, db, kind, id, message, managedClubId));
+}
+
+async function resolveHalftimeNow(uid, db, kind, id, message, managedClubId) {
   const session = await getSession(db, uid, kind, id);
   if (!session) throw new Error('No hay un partido en curso para este fixture.');
   if (!session.pause || session.pause.type !== 'halftime') throw new Error('No hay entretiempo pendiente.');
@@ -1344,7 +1365,11 @@ async function setTacticsNow(uid, db, kind, id, side, tactics, managedClubId) {
   return publicView(session);
 }
 
-async function substitute(uid, db, kind, id, side, outPlayerId, inPlayerId, managedClubId) {
+function substitute(uid, db, kind, id, side, outPlayerId, inPlayerId, managedClubId) {
+  return runQueued(sessionKey(uid, kind, id), () => substituteNow(uid, db, kind, id, side, outPlayerId, inPlayerId, managedClubId));
+}
+
+async function substituteNow(uid, db, kind, id, side, outPlayerId, inPlayerId, managedClubId) {
   const session = await getSession(db, uid, kind, id);
   if (!session) throw new Error('No hay un partido en curso para este fixture.');
   if (session.finished) throw new Error('El partido ya terminó.');
@@ -1379,7 +1404,11 @@ async function substitute(uid, db, kind, id, side, outPlayerId, inPlayerId, mana
 // "slot" (su ubicacion/grupo en la cancha) entre ambos - solo en esta sesion
 // en memoria, igual que inspirePlayer, nunca toca la tabla players. No se
 // permite mover al arquero: dejaria al equipo sin arquero o con dos.
-async function repositionPlayers(uid, db, kind, id, side, playerAId, playerBId, managedClubId) {
+function repositionPlayers(uid, db, kind, id, side, playerAId, playerBId, managedClubId) {
+  return runQueued(sessionKey(uid, kind, id), () => repositionPlayersNow(uid, db, kind, id, side, playerAId, playerBId, managedClubId));
+}
+
+async function repositionPlayersNow(uid, db, kind, id, side, playerAId, playerBId, managedClubId) {
   const session = await getSession(db, uid, kind, id);
   if (!session) throw new Error('No hay un partido en curso para este fixture.');
   if (session.finished) throw new Error('El partido ya terminó.');
@@ -1411,7 +1440,11 @@ async function repositionPlayers(uid, db, kind, id, side, playerAId, playerBId, 
 // EFECTIVO (el que usan todas las formulas del motor: remates, atajadas,
 // duelos) solo en esta sesion en memoria - nunca toca la tabla players, asi
 // que el efecto termina con el partido. Si es arquero, el boost es mayor.
-async function inspirePlayer(uid, db, kind, id, playerId, managedClubId) {
+function inspirePlayer(uid, db, kind, id, playerId, managedClubId) {
+  return runQueued(sessionKey(uid, kind, id), () => inspirePlayerNow(uid, db, kind, id, playerId, managedClubId));
+}
+
+async function inspirePlayerNow(uid, db, kind, id, playerId, managedClubId) {
   const session = await getSession(db, uid, kind, id);
   if (!session) throw new Error('No hay un partido en curso para este fixture.');
   if (session.finished) throw new Error('El partido ya terminó.');
