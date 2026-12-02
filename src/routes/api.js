@@ -21,7 +21,7 @@ const {
 const { getInternationalQualifications } = require('../engine/international');
 const { getSuperCopa, isSuperCopaComplete, advanceSuperCopa } = require('../engine/super-copa');
 const { healAllInjuries } = require('../engine/injuries');
-const { getCareer, getPendingOffers, acceptOffer, declineOffer } = require('../engine/board');
+const { getCareer, getPendingOffers, acceptOffer, declineOffer, resignFromClub } = require('../engine/board');
 const { listIdentities, setTeamIdentity } = require('../engine/team-identity');
 const { getSavedLineup, saveLineup } = require('../engine/tactics');
 const { getNextManagedMatch, getUpcomingCalendar } = require('../engine/next-match');
@@ -43,6 +43,8 @@ const {
   requestLoan,
   offerPlayerOnLoan,
   getSentOffers,
+  setTransferListed,
+  releasePlayer,
 } = require('../engine/market');
 const { getEuropeanOffers, acceptEuropeanOffer, declineEuropeanOffer } = require('../engine/european-offers');
 const { requestFriendly, getPendingFriendlies } = require('../engine/friendlies');
@@ -360,8 +362,8 @@ function buildApiRouter() {
     try {
       const db = req.db;
       const career = await getCareer(db);
-      if (career && career.status === 'despedido') {
-        return res.status(400).json({ error: 'Fuiste despedido. Esta partida terminó.' });
+      if (career && career.status !== 'activo') {
+        return res.status(400).json({ error: 'No estás dirigiendo ningún club ahora mismo.' });
       }
       const result = await advanceSeason(db);
       res.json(result);
@@ -431,7 +433,7 @@ function buildApiRouter() {
       // el usuario apriete el boton.
       if (!entries.length) {
         const career = await getCareer(db);
-        if (career && career.club_id && career.status !== 'despedido') {
+        if (career && career.club_id && career.status === 'activo') {
           seasonAdvance = await advanceSeason(db);
           entries = await getUpcomingCalendar(db);
         }
@@ -507,6 +509,17 @@ function buildApiRouter() {
     try {
       const db = req.db;
       const career = await declineOffer(db, Number(req.params.id));
+      res.json(career);
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  router.post('/career/resign', async (req, res) => {
+    try {
+      const db = req.db;
+      const seasonYear = await getCurrentSeasonYear(db);
+      const career = await resignFromClub(db, seasonYear);
       res.json(career);
     } catch (err) {
       res.status(400).json({ error: err.message });
@@ -692,6 +705,35 @@ function buildApiRouter() {
       if (!status.open) return res.status(400).json({ error: 'No hay mercado de pases abierto.' });
       const { playerId } = req.body;
       const result = await offerPlayerOnLoan(db, Number(playerId), status.clubId, status.seasonYear);
+      res.json(result);
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  // Poner/quitar a un jugador propio de la lista de transferibles: no requiere
+  // que el mercado este abierto (es solo una señal), aunque solo tiene efecto
+  // real (mas ofertas entrantes) mientras haya una ventana abierta.
+  router.post('/players/:id/transfer-list', async (req, res) => {
+    try {
+      const db = req.db;
+      const career = await getCareer(db);
+      if (!career || !career.club_id) return res.status(400).json({ error: 'No hay partida activa.' });
+      const { listed } = req.body || {};
+      const result = await setTransferListed(db, Number(req.params.id), career.club_id, !!listed);
+      res.json(result);
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  router.post('/players/:id/release', async (req, res) => {
+    try {
+      const db = req.db;
+      const career = await getCareer(db);
+      if (!career || !career.club_id) return res.status(400).json({ error: 'No hay partida activa.' });
+      const seasonYear = await getCurrentSeasonYear(db);
+      const result = await releasePlayer(db, Number(req.params.id), career.club_id, seasonYear);
       res.json(result);
     } catch (err) {
       res.status(400).json({ error: err.message });

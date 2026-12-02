@@ -60,7 +60,7 @@ const COMPETITION_PRIORITY = { supercopa: 0, copa: 1, 'copa-liga': 2, league: 3 
 
 async function getUpcomingCalendar(db) {
   const career = await getCareer(db);
-  if (!career || !career.club_id || career.status === 'despedido') return [];
+  if (!career || !career.club_id || career.status !== 'activo') return [];
   const clubId = career.club_id;
   const seasonYear = await getCurrentSeasonYear(db);
   const entries = [];

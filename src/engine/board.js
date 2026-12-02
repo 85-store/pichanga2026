@@ -349,7 +349,7 @@ async function generateJobOffers(db, seasonYear) {
   // amplia o reduce levemente estas oportunidades; 60 es el valor neutro.
   const reputation = career.manager_reputation != null ? career.manager_reputation : 60;
 
-  if (career.status === 'despedido') {
+  if (career.status === 'despedido' || career.status === 'renuncio') {
     const myStrength = await clubStrength(db, career.club_id);
     const reputationMargin = 4 + (reputation - 60) / 20;
     let candidates = (await candidatesByStrength(db, career.club_id)).filter((c) => c.strength <= myStrength + reputationMargin);
@@ -420,6 +420,30 @@ async function declineOffer(db, offerId) {
   return getCareer(db);
 }
 
+// Renuncia voluntaria del usuario a la dirección técnica de su club actual.
+// A diferencia del despido, no afecta la confianza/reputacion (fue su propia
+// decision), y a diferencia de un despido a mitad de temporada, genera
+// ofertas de trabajo de inmediato (en vez de esperar al cierre de temporada)
+// para que el usuario pueda elegir un nuevo club sin quedar en un callejon
+// sin salida.
+async function resignFromClub(db, seasonYear) {
+  const career = await getCareer(db);
+  if (!career || career.status !== 'activo' || !career.club_id) {
+    throw new Error('No puedes renunciar en este momento.');
+  }
+
+  await db
+    .prepare("UPDATE career SET status = 'renuncio', fired_season = ?, fired_reason = 'Renuncia voluntaria.' WHERE id = 1")
+    .run(seasonYear);
+
+  await db
+    .prepare(`INSERT INTO board_meetings (season_year, message, result) VALUES (?, ?, 'nuevo')`)
+    .run(seasonYear, `Renunciaste a la dirección técnica de ${career.club_name}.`);
+
+  await generateJobOffers(db, seasonYear);
+  return getCareer(db);
+}
+
 module.exports = {
   clubStrength,
   generateObjective,
@@ -432,6 +456,7 @@ module.exports = {
   getPendingOffers,
   acceptOffer,
   declineOffer,
+  resignFromClub,
   DIVISIONS,
   EXIGENCE_TOLERANCE_WEIGHT,
 };

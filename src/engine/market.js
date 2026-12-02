@@ -483,8 +483,14 @@ async function ensureIncomingOffers(db, seasonYear, window, myClubId) {
     `INSERT INTO transfer_offers (season_year, window, player_id, buyer_club_id, offer_amount) VALUES (?, ?, ?, ?, ?)`
   );
 
-  const offerCount = randInt(0, 3);
-  const candidates = myPlayers.filter((p) => p.rating >= 58).sort(() => Math.random() - 0.5);
+  // Los jugadores puestos en transferibles por el usuario tienen mucho mas
+  // chance de recibir una oferta (y con un piso de rating mas bajo), ya que
+  // esa es justamente la señal de que el usuario quiere desprenderse de ellos.
+  const listed = myPlayers.filter((p) => p.transfer_listed && p.rating >= 48).sort(() => Math.random() - 0.5);
+  const others = myPlayers.filter((p) => !p.transfer_listed && p.rating >= 58).sort(() => Math.random() - 0.5);
+  const baseCount = randInt(0, 3);
+  const offerCount = listed.length ? Math.max(baseCount, Math.min(listed.length, 2)) : baseCount;
+  const candidates = [...listed, ...others];
   for (const player of candidates.slice(0, offerCount)) {
     const age = ageInSeason(player.birth_date, seasonYear);
     const value = estimateMarketValue(player.rating, player.potential, age);
@@ -652,6 +658,37 @@ async function recallDueLoans(db, currentYear) {
   }
 }
 
+// Marca (o desmarca) a un jugador del plantel del usuario como transferible,
+// para subirle la chance de recibir ofertas entrantes de otros clubes (ver
+// ensureIncomingOffers). No mueve nada por si solo: es solo una señal.
+async function setTransferListed(db, playerId, ownerClubId, listed) {
+  const player = await db.prepare('SELECT * FROM players WHERE id = ?').get(playerId);
+  if (!player || player.club_id !== ownerClubId) throw new Error('Ese jugador no es tuyo.');
+  await db.prepare('UPDATE players SET transfer_listed = ? WHERE id = ?').run(listed ? 1 : 0, playerId);
+  return { ok: true, transferListed: !!listed };
+}
+
+// Despide (rescinde el contrato) a un jugador del plantel del usuario: no es
+// una venta ni un prestamo, el jugador simplemente queda sin club. No se
+// registra en transfers (su CHECK de type no contempla despidos) sino solo
+// en player_history_events, que acepta cualquier texto libre.
+async function releasePlayer(db, playerId, ownerClubId, seasonYear) {
+  const player = await db.prepare('SELECT * FROM players WHERE id = ?').get(playerId);
+  if (!player || player.club_id !== ownerClubId) throw new Error('Ese jugador no es tuyo.');
+  if (player.loaned_from_club_id) throw new Error('No puedes despedir a un jugador que tienes a préstamo.');
+  if (player.status === 'retirado') throw new Error('Ese jugador ya está retirado.');
+
+  await db
+    .prepare(`UPDATE players SET club_id = NULL, status = 'sin_club', transfer_listed = 0 WHERE id = ?`)
+    .run(playerId);
+
+  await db
+    .prepare(`INSERT INTO player_history_events (player_id, season_year, event_type, description) VALUES (?, ?, 'despido', ?)`)
+    .run(playerId, seasonYear, 'Despedido y rescindido de su contrato.');
+
+  return { ok: true };
+}
+
 // Actividad automatica de mercado entre clubes dirigidos por la IA (el usuario
 // no participa aqui): fichajes de agentes libres, compraventas entre clubes y
 // algunos préstamos de juveniles de bajo protagonismo. Se corre una vez por
@@ -761,4 +798,6 @@ module.exports = {
   offerPlayerOnLoan,
   recallDueLoans,
   simulateAiTransferMarket,
+  setTransferListed,
+  releasePlayer,
 };

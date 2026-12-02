@@ -1000,6 +1000,11 @@ ul.event-list li .ev-season { color: var(--accent); font-weight: 700; margin-rig
 .sent-offer-actions { display: flex; gap: 6px; margin-top: 6px; }
 button.sim-btn.tiny { padding: 3px 9px; font-size: 11px; }
 button.sim-btn.ghost { background: transparent; color: var(--text-dim); border: 1px solid var(--border); }
+button.sim-btn.danger { background: var(--danger); color: #fff; }
+.roster-action-cell { display: flex; flex-wrap: wrap; gap: 6px; }
+.transfer-listed-badge { font-size: 11px; }
+.resign-btn { margin-top: 8px; background: transparent; color: var(--danger); border: 1px solid var(--danger); border-radius: 8px; padding: 6px 10px; font-size: 12.5px; cursor: pointer; }
+.resign-btn:hover { background: var(--danger); color: #fff; }
 
 .next-match-card {
   background: var(--panel-2);

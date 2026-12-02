@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS players (
   rating INTEGER NOT NULL DEFAULT 60 CHECK (rating BETWEEN 1 AND 99),
   potential INTEGER NOT NULL DEFAULT 60 CHECK (potential BETWEEN 1 AND 99),
   status TEXT NOT NULL DEFAULT 'activo' CHECK (status IN ('activo', 'lesionado', 'retirado', 'sin_club')),
+  transfer_listed INTEGER NOT NULL DEFAULT 0,
   is_real_player INTEGER NOT NULL DEFAULT 1, -- 0 = generado (juvenil/futuro), nunca se hace pasar por jugador real
   source_url TEXT,              -- referencia de donde se obtuvieron los datos reales
   retired_at_season INTEGER,
@@ -142,7 +143,7 @@ CREATE TABLE IF NOT EXISTS career (
   id INTEGER PRIMARY KEY CHECK (id = 1),
   club_id INTEGER REFERENCES clubs(id),
   manager_name TEXT,
-  status TEXT NOT NULL DEFAULT 'activo' CHECK (status IN ('activo', 'despedido')),
+  status TEXT NOT NULL DEFAULT 'activo' CHECK (status IN ('activo', 'despedido', 'renuncio')),
   hired_season INTEGER,
   objective_text TEXT,
   objective_season INTEGER,
@@ -163,7 +164,8 @@ CREATE TABLE IF NOT EXISTS career (
   last_clasico_at INTEGER NOT NULL DEFAULT 0,
   last_hinchada_at INTEGER NOT NULL DEFAULT 0,
   media_pressure INTEGER NOT NULL DEFAULT 40,     -- PRENSA: presion mediatica acumulada (0-100, mas alto = mas presion)
-  last_prensa_at INTEGER NOT NULL DEFAULT 0
+  last_prensa_at INTEGER NOT NULL DEFAULT 0,
+  team_identity TEXT
 );
 
 -- Acontecimientos y relaciones de la carrera: reuniones con la dirigencia,

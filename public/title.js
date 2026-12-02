@@ -197,7 +197,7 @@ function confirmDialog(message, confirmLabel) {
 function slotLabel(slot) {
   if (!slot.exists) return 'Casilla vacía';
   const clubName = slot.club ? slot.club.name : 'Sin club';
-  const statusTxt = slot.status === 'despedido' ? ' · despedido' : '';
+  const statusTxt = slot.status === 'despedido' ? ' · despedido' : slot.status === 'renuncio' ? ' · renunciaste' : '';
   return `Temporada ${slot.seasonYear} · ${escapeTitleHtml(clubName)}${statusTxt}`;
 }
 

@@ -129,7 +129,7 @@ async function loadCareer() {
   } catch (e) {
     state.europeanOffers = [];
   }
-  if (state.career && state.career.club_id && state.career.status !== 'despedido') {
+  if (state.career && state.career.club_id && state.career.status === 'activo') {
     try {
       state.identityOptions = (await api('/team-identity')).options || [];
     } catch (e) {
@@ -157,7 +157,7 @@ function identityCardHtml(opt) {
 // cambiar de club), pide elegir una de las tres antes de seguir jugando.
 function maybeShowIdentityPicker() {
   const career = state.career;
-  if (!career || !career.club_id || career.team_identity || career.status === 'despedido') return;
+  if (!career || !career.club_id || career.team_identity || career.status !== 'activo') return;
   if (!state.identityOptions || !state.identityOptions.length) return;
   if (modalRoot.querySelector('.identity-modal')) return;
 
@@ -288,7 +288,7 @@ function relationBarHtml(key, label, emoji, value, groupKey) {
 function renderRelationsModule() {
   if (!relationsModule) return;
   const career = state.career;
-  if (!career || !career.club_id || career.status === 'despedido') {
+  if (!career || !career.club_id || career.status !== 'activo') {
     relationsModule.innerHTML = '';
     return;
   }
@@ -330,6 +330,8 @@ function renderCareerBox() {
   }
 
   const fired = career.status === 'despedido';
+  const resigned = career.status === 'renuncio';
+  const outOfJob = fired || resigned;
   const identityInfo = career.team_identity ? (state.identityOptions || []).find((o) => o.key === career.team_identity) : null;
   const identityHtml = identityInfo
     ? `<div class="career-identity" title="${escapeHtml(identityInfo.description)} Contra: ${escapeHtml(identityInfo.cons)}">
@@ -337,22 +339,24 @@ function renderCareerBox() {
        </div>`
     : '';
   const marketBadge =
-    !fired && state.marketStatus && state.marketStatus.open
+    !outOfJob && state.marketStatus && state.marketStatus.open
       ? `<div class="career-objective">💰 Mercado de pases abierto (${state.marketStatus.window}) · Presupuesto: ${formatMoneyK(state.marketStatus.budget)}</div>`
       : '';
   careerBox.innerHTML = `
-    <div class="season-box career-box ${fired ? 'fired' : ''}">
+    <div class="season-box career-box ${outOfJob ? 'fired' : ''}">
       <div class="label">Dirigiendo a</div>
       <div class="career-club">${crestImg({ crest_url: career.club_crest }, 22)} ${escapeHtml(career.club_short_name || career.club_name)}</div>
       ${
         fired
           ? `<div class="career-fired">Despedido · ${escapeHtml(career.fired_reason || '')}</div>`
-          : `<div class="career-objective">🎯 ${escapeHtml(career.objective_text || '')}</div>`
+          : resigned
+            ? `<div class="career-fired">Renunciaste al cargo.</div>`
+            : `<div class="career-objective">🎯 ${escapeHtml(career.objective_text || '')}</div>`
       }
       ${identityHtml}
       ${marketBadge}
       ${
-        !fired && career.board_confidence != null
+        !outOfJob && career.board_confidence != null
           ? `<div class="career-relations">
                <span title="Confianza del directorio">🤝 ${career.board_confidence}</span>
                <span title="Ambiente del vestuario">🏟️ ${career.locker_room_morale}</span>
@@ -361,16 +365,32 @@ function renderCareerBox() {
              </div>`
           : ''
       }
-      ${!fired ? '<button class="ce-history-btn">📜 Historial de acontecimientos</button>' : ''}
+      ${!outOfJob ? '<button class="ce-history-btn">📜 Historial de acontecimientos</button>' : ''}
+      ${!outOfJob ? '<button class="resign-btn">🚪 Renunciar al cargo</button>' : ''}
       ${offers.length ? `<div class="label" style="margin-top:10px">Ofertas de trabajo</div>${offers.map(offerCardHtml).join('')}` : ''}
-      ${!fired ? transferOffersHtml : ''}
-      ${!fired ? europeanOffersHtml : ''}
+      ${!outOfJob ? transferOffersHtml : ''}
+      ${!outOfJob ? europeanOffersHtml : ''}
     </div>`;
   wireOfferButtons();
   wireTransferOfferButtons();
   wireEuropeanOfferButtons();
-  advanceBtn.disabled = fired;
+  const resignBtn = careerBox.querySelector('.resign-btn');
+  if (resignBtn) {
+    resignBtn.addEventListener('click', async () => {
+      if (!confirm(`¿Seguro que quieres renunciar a la dirección técnica de ${career.club_short_name || career.club_name}?`)) return;
+      resignBtn.disabled = true;
+      try {
+        await api('/career/resign', { method: 'POST' });
+        await loadCareer();
+      } catch (e) {
+        alert('Error al renunciar: ' + e.message);
+        resignBtn.disabled = false;
+      }
+    });
+  }
+  advanceBtn.disabled = outOfJob;
   if (fired) advanceBtn.textContent = offers.length ? 'Despedido — responde las ofertas' : 'Despedido — partida terminada';
+  else if (resigned) advanceBtn.textContent = offers.length ? 'Renunciaste — responde las ofertas' : 'Renunciaste — elige un nuevo club';
   else advanceBtn.textContent = 'Avanzar temporada ⚽';
   renderRelationsModule();
 }
@@ -1076,19 +1096,26 @@ function renderMarketData(status, clubs, ownRoster, results, sentOffers) {
         .join('')
     : '<tr><td colspan="9" class="empty-state">Sin resultados para estos filtros.</td></tr>';
 
-  const loanableRoster = (ownRoster || []).filter((p) => !p.loaned_from_club_id);
-  const ownRosterHtml = loanableRoster.length
-    ? loanableRoster
-        .map(
-          (p) => `
+  const ownRosterHtml = (ownRoster || []).length
+    ? ownRoster
+        .map((p) => {
+          const loanActions = p.loaned_from_club_id
+            ? ''
+            : `<button class="sim-btn loan-out-btn" data-player-id="${p.id}">Ceder a préstamo</button>`;
+          const listBtnLabel = p.transfer_listed ? 'Quitar de transferibles' : 'Poner en transferibles';
+          return `
       <tr>
-        <td>${escapeHtml(p.full_name)}</td>
+        <td>${escapeHtml(p.full_name)}${p.transfer_listed ? ' <span class="transfer-listed-badge" title="En transferibles">💲</span>' : ''}</td>
         <td><span class="pos-badge ${posClass(p.position)}">${escapeHtml(p.position)}</span></td>
         <td>${p.age}</td>
         <td><span class="rating-pill">${p.rating}</span></td>
-        <td><button class="sim-btn loan-out-btn" data-player-id="${p.id}">Ceder a préstamo</button></td>
-      </tr>`
-        )
+        <td class="roster-action-cell">
+          ${loanActions}
+          <button class="sim-btn ghost transfer-list-btn" data-player-id="${p.id}" data-listed="${p.transfer_listed ? '1' : '0'}">${listBtnLabel}</button>
+          <button class="sim-btn danger release-player-btn" data-player-id="${p.id}" data-player-name="${escapeHtml(p.full_name)}">Despedir</button>
+        </td>
+      </tr>`;
+        })
         .join('')
     : '<tr><td colspan="5" class="empty-state">No hay jugadores en tu plantel.</td></tr>';
 
@@ -1161,9 +1188,9 @@ function renderMarketData(status, clubs, ownRoster, results, sentOffers) {
         </div>
 
         <div class="card">
-          <h3>Tu plantel: ceder jugadores a préstamo</h3>
+          <h3>Tu plantel</h3>
           <table class="roster">
-            <thead><tr><th>Jugador</th><th>Pos.</th><th>Edad</th><th>Rating</th><th></th></tr></thead>
+            <thead><tr><th>Jugador</th><th>Pos.</th><th>Edad</th><th>Rating</th><th>Acciones</th></tr></thead>
             <tbody>${ownRosterHtml}</tbody>
           </table>
         </div>
@@ -1287,6 +1314,40 @@ function renderMarketData(status, clubs, ownRoster, results, sentOffers) {
         }
       } catch (e) {
         alert('Error al ofrecerlo a préstamo: ' + e.message);
+        btn.disabled = false;
+      }
+    });
+  });
+
+  mainView.querySelectorAll('.transfer-list-btn').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const playerId = Number(btn.dataset.playerId);
+      const listed = btn.dataset.listed !== '1';
+      btn.disabled = true;
+      try {
+        await api(`/players/${playerId}/transfer-list`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ listed }),
+        });
+        renderMarketView();
+      } catch (e) {
+        alert('Error al actualizar transferibles: ' + e.message);
+        btn.disabled = false;
+      }
+    });
+  });
+
+  mainView.querySelectorAll('.release-player-btn').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const playerId = Number(btn.dataset.playerId);
+      if (!confirm(`¿Seguro que quieres despedir a ${btn.dataset.playerName}? Quedará sin club.`)) return;
+      btn.disabled = true;
+      try {
+        await api(`/players/${playerId}/release`, { method: 'POST' });
+        renderMarketView();
+      } catch (e) {
+        alert('Error al despedir al jugador: ' + e.message);
         btn.disabled = false;
       }
     });

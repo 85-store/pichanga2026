@@ -9,7 +9,7 @@ const SCHEMA_PATH = path.join(__dirname, 'schema.sql');
 // columna, una migracion de tabla, o se cambie BUDGET_TOPUP_VERSION) - es lo
 // que hace que ese guardado vuelva a pasar por toda la cadena de migracion
 // una vez mas. Si no se sube, un guardado que ya esta al dia se la salta.
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4;
 
 async function columnExists(db, table, column) {
   const rows = await db.prepare(`PRAGMA table_info(${table})`).all();
@@ -161,6 +161,9 @@ async function migrate(db) {
       ALTER TABLE career ADD COLUMN last_prensa_at INTEGER NOT NULL DEFAULT 0;
     `);
   }
+  if (!(await columnExists(db, 'players', 'transfer_listed'))) {
+    await db.exec('ALTER TABLE players ADD COLUMN transfer_listed INTEGER NOT NULL DEFAULT 0');
+  }
   // El orden importa: migrateCareerEventsKind reconstruye la tabla con el
   // esquema viejo (sin written_response) si venia de antes de 'hinchada', asi
   // que el ALTER ADD COLUMN de written_response va despues de esa y antes de
@@ -172,6 +175,7 @@ async function migrate(db) {
   await migrateCareerEventsKindPrensa(db);
   await migrateSentOffersCounterOffers(db);
   await migrateSuperCopaStages(db);
+  await migrateCareerStatusRenuncio(db);
   await backfillClubBudgets(db);
   await backfillClubTactics(db);
 }
@@ -293,6 +297,52 @@ async function migrateCareerEventsKindPrensa(db) {
       SELECT id, season_year, match_count, kind, subtype, title, description, options, status, chosen_option, written_response, result_text, created_at, resolved_at FROM career_events_old;
     DROP TABLE career_events_old;
     CREATE INDEX IF NOT EXISTS idx_career_events_status ON career_events(status, id DESC);
+  `);
+}
+
+// career.status nacio con un CHECK que solo admitia 'activo'/'despedido'. Para
+// soportar la renuncia voluntaria del usuario (nuevo estado 'renuncio') hay
+// que reconstruir la tabla, igual que con los otros CHECK ya migrados.
+async function migrateCareerStatusRenuncio(db) {
+  const row = await db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'career'").get();
+  if (!row || !row.sql || row.sql.includes("'renuncio'")) return;
+  await db.exec(`
+    ALTER TABLE career RENAME TO career_old;
+    CREATE TABLE career (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      club_id INTEGER REFERENCES clubs(id),
+      manager_name TEXT,
+      status TEXT NOT NULL DEFAULT 'activo' CHECK (status IN ('activo', 'despedido', 'renuncio')),
+      hired_season INTEGER,
+      objective_text TEXT,
+      objective_season INTEGER,
+      objective_kind TEXT,
+      objective_target INTEGER,
+      fired_season INTEGER,
+      fired_reason TEXT,
+      lineup_formation TEXT,
+      lineup_players TEXT,
+      board_confidence INTEGER NOT NULL DEFAULT 60,
+      locker_room_morale INTEGER NOT NULL DEFAULT 60,
+      fan_support INTEGER NOT NULL DEFAULT 60,
+      manager_reputation INTEGER NOT NULL DEFAULT 60,
+      matches_managed INTEGER NOT NULL DEFAULT 0,
+      last_reunion_at INTEGER NOT NULL DEFAULT 0,
+      last_exigencia_at INTEGER NOT NULL DEFAULT 0,
+      last_polemica_at INTEGER NOT NULL DEFAULT 0,
+      last_clasico_at INTEGER NOT NULL DEFAULT 0,
+      last_hinchada_at INTEGER NOT NULL DEFAULT 0,
+      media_pressure INTEGER NOT NULL DEFAULT 40,
+      last_prensa_at INTEGER NOT NULL DEFAULT 0,
+      team_identity TEXT
+    );
+    INSERT INTO career (id, club_id, manager_name, status, hired_season, objective_text, objective_season, objective_kind, objective_target,
+      fired_season, fired_reason, lineup_formation, lineup_players, board_confidence, locker_room_morale, fan_support, manager_reputation,
+      matches_managed, last_reunion_at, last_exigencia_at, last_polemica_at, last_clasico_at, last_hinchada_at, media_pressure, last_prensa_at, team_identity)
+      SELECT id, club_id, manager_name, status, hired_season, objective_text, objective_season, objective_kind, objective_target,
+      fired_season, fired_reason, lineup_formation, lineup_players, board_confidence, locker_room_morale, fan_support, manager_reputation,
+      matches_managed, last_reunion_at, last_exigencia_at, last_polemica_at, last_clasico_at, last_hinchada_at, media_pressure, last_prensa_at, team_identity FROM career_old;
+    DROP TABLE career_old;
   `);
 }
 

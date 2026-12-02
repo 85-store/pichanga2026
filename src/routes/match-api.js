@@ -183,8 +183,8 @@ function buildMatchRouter() {
     try {
       const db = req.db;
       const career = await getCareer(db);
-      if (career && career.status === 'despedido') {
-        return res.status(400).json({ error: 'Fuiste despedido. Esta partida terminó.' });
+      if (career && career.status !== 'activo') {
+        return res.status(400).json({ error: 'No estás dirigiendo ningún club ahora mismo.' });
       }
       const seasonYear = await getCurrentSeasonYear(db);
       const { lineup, formation, followFixtureIds } = req.body || {};
