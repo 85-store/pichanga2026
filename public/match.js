@@ -177,6 +177,75 @@ function showLineupPicker(kind, id, roster, saved) {
   const validSaved = saved && saved.playerIds.every((pid) => players.some((p) => p.id === pid));
   let formation = (validSaved && saved.formation) || LINEUP_FORMATIONS[0];
   const selected = validSaved ? new Set(saved.playerIds) : autoPickLineup(players);
+  // manualSlots: playerId por indice de slot de la formacion, elegido a mano
+  // por el usuario (click para intercambiar dos puestos). Se mantiene por
+  // indice al cambiar de formacion, en vez de recalcularse solo.
+  let manualSlots = null;
+  let pickedSlotIndex = null;
+
+  function syncManualSlots() {
+    const formationSlots = CLIENT_FORMATIONS[formation].slots;
+    if (!manualSlots || manualSlots.length !== formationSlots.length) {
+      manualSlots = formationSlots.map(() => null);
+    }
+    const seen = new Set();
+    for (let i = 0; i < manualSlots.length; i++) {
+      const pid = manualSlots[i];
+      if (pid != null && (!selected.has(pid) || seen.has(pid))) manualSlots[i] = null;
+      else if (pid != null) seen.add(pid);
+    }
+    const unplaced = [...selected].filter((pid) => !seen.has(pid));
+    if (unplaced.length) {
+      const byGroup = { GK: [], DEF: [], MID: [], FWD: [] };
+      for (const pid of unplaced) {
+        const p = players.find((pl) => pl.id === pid);
+        byGroup[(p && CLIENT_POSITION_TO_GROUP[p.position]) || 'MID'].push(pid);
+      }
+      for (let i = 0; i < manualSlots.length; i++) {
+        if (manualSlots[i] != null) continue;
+        const g = formationSlots[i].group;
+        let pid = byGroup[g].shift();
+        if (pid == null) {
+          for (const gg of ['GK', 'DEF', 'MID', 'FWD']) { pid = byGroup[gg].shift(); if (pid != null) break; }
+        }
+        if (pid != null) manualSlots[i] = pid;
+      }
+    }
+  }
+
+  function renderLineupBoard() {
+    syncManualSlots();
+    const boardEl = document.getElementById('lineup-board');
+    boardEl.innerHTML = '';
+    boardEl.classList.add('formation-board');
+    const formationSlots = CLIENT_FORMATIONS[formation].slots;
+    manualSlots.forEach((pid, idx) => {
+      if (pid == null) return;
+      const p = players.find((pl) => pl.id === pid);
+      if (!p) return;
+      const slot = formationSlots[idx];
+      const tok = document.createElement('div');
+      tok.className = 'board-tok clickable' + (p.position === 'Portero' ? ' gk' : '') + (pickedSlotIndex === idx ? ' selected' : '');
+      tok.style.left = slot.x + '%';
+      tok.style.top = slot.y + '%';
+      const shortName = String(p.full_name || '').trim().split(/\s+/).pop() || p.full_name || '';
+      tok.innerHTML = `<span class="board-num">${p.shirt_number ?? ''}</span><span class="board-name">${escHtml(shortName)}</span>`;
+      tok.addEventListener('click', () => {
+        if (pickedSlotIndex == null) {
+          pickedSlotIndex = idx;
+        } else if (pickedSlotIndex === idx) {
+          pickedSlotIndex = null;
+        } else {
+          const tmp = manualSlots[pickedSlotIndex];
+          manualSlots[pickedSlotIndex] = manualSlots[idx];
+          manualSlots[idx] = tmp;
+          pickedSlotIndex = null;
+        }
+        renderLineupBoard();
+      });
+      boardEl.appendChild(tok);
+    });
+  }
 
   matchRoot.innerHTML = `
   <div class="match-overlay-backdrop">
@@ -217,7 +286,8 @@ function showLineupPicker(kind, id, roster, saved) {
       : ' (sin portero disponible: jugará un jugador de campo bajo el arco)';
     document.getElementById('lineup-count').textContent = `Seleccionados: ${selected.size}/11${gkLabel}`;
     document.getElementById('lineup-start-btn').disabled = selected.size !== 11 || gkCount !== gkRequirement;
-    renderFormationBoard(document.getElementById('lineup-board'), players.filter((p) => selected.has(p.id)), formation);
+    pickedSlotIndex = null;
+    renderLineupBoard();
   }
 
   function renderList() {
@@ -249,6 +319,7 @@ function showLineupPicker(kind, id, roster, saved) {
   document.getElementById('lineup-auto-btn').addEventListener('click', () => {
     selected.clear();
     for (const pid of autoPickLineup(players)) selected.add(pid);
+    manualSlots = null;
     renderList();
   });
   document.getElementById('lineup-start-btn').addEventListener('click', async () => {
