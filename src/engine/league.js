@@ -214,6 +214,7 @@ async function applyPromotionRelegation(db, seasonYear) {
 
 module.exports = {
   DIVISIONS,
+  RELEGATION_SPOTS,
   generateSeasonFixtures,
   getStandings,
   getNextJornada,

@@ -606,6 +606,35 @@ async function onMatchFinished(db, seasonYear, homeClubId, awayClubId, result, c
     career.last_clasico_at = matchCount;
   }
 
+  // La confianza del directorio tambien tiene que sentir la tabla de
+  // posiciones partido a partido, no solo las conversaciones puntuales
+  // (reunion/exigencia) y el cierre de temporada (reviewSeason): sin esto, un
+  // equipo que esta peleando el descenso durante media temporada podia no
+  // recibir jamas una señal de alarma (la "cita_futuro" de buildReunionEvent
+  // solo se dispara si board_confidence ya esta <= 35) hasta que el directorio
+  // lo destituyera de sorpresa al terminar la temporada. Se pide muestra
+  // minima (5 fechas) para no reaccionar a un arranque anecdotico.
+  if (career.club_division === 'Primera A') {
+    try {
+      const { getStandings, RELEGATION_SPOTS } = require('./league');
+      const standings = await getStandings(db, seasonYear, career.club_division);
+      const total = standings.length;
+      const idx = standings.findIndex((s) => s.club_id === career.club_id);
+      if (idx !== -1 && standings[idx].pj >= 5) {
+        const position = idx + 1;
+        let boardDrift = 0;
+        if (position > total - RELEGATION_SPOTS) boardDrift = -1.5;
+        else if (position > total - RELEGATION_SPOTS - 2) boardDrift = -0.5;
+        else if (position <= Math.ceil(total * 0.3)) boardDrift = 0.3;
+        if (boardDrift !== 0) {
+          career.board_confidence = clamp((career.board_confidence != null ? career.board_confidence : 60) + boardDrift);
+        }
+      }
+    } catch {
+      // sin tabla disponible (ej. recien se armo el fixture), se omite el ajuste.
+    }
+  }
+
   if (matchCount % COOLDOWN.reunion === 0 && matchCount !== career.last_reunion_at) {
     createdEvents.push(await buildReunionEvent(db, career, seasonYear, matchCount));
     career.last_reunion_at = matchCount;
@@ -675,10 +704,11 @@ async function onMatchFinished(db, seasonYear, homeClubId, awayClubId, result, c
 
   await db
     .prepare(
-      `UPDATE career SET matches_managed = ?, fan_support = ?, media_pressure = ?, last_reunion_at = ?, last_exigencia_at = ?, last_polemica_at = ?, last_clasico_at = ?, last_hinchada_at = ?, last_prensa_at = ? WHERE id = 1`
+      `UPDATE career SET matches_managed = ?, board_confidence = ?, fan_support = ?, media_pressure = ?, last_reunion_at = ?, last_exigencia_at = ?, last_polemica_at = ?, last_clasico_at = ?, last_hinchada_at = ?, last_prensa_at = ? WHERE id = 1`
     )
     .run(
       matchCount,
+      career.board_confidence,
       fanAfterDrift,
       mediaAfterDrift,
       career.last_reunion_at,
