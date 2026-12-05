@@ -32,6 +32,7 @@ const STADIUM_BY_CLUB_NAME = {
   'Universidad de Chile': 'stadiums/estadio-nacional.jpg',
   'Unión Española': 'stadiums/santa-laura.jpg',
   'Audax Italiano': 'stadiums/bicentenario-la-florida.jpg',
+  Palestino: 'stadiums/municipal-la-cisterna.webp',
 };
 
 function stadiumImageFor(homeClub) {
@@ -51,6 +52,7 @@ const STADIUM_FIELD_INSET = {
   'stadiums/estadio-nacional.jpg': { left: 18.0, top: 22.5, width: 64.0, height: 51.8 },
   'stadiums/santa-laura.jpg': { left: 15.8, top: 23.0, width: 67.9, height: 60.3 },
   'stadiums/bicentenario-la-florida.jpg': { left: 10.0, top: 18.8, width: 79.9, height: 67.0 },
+  'stadiums/municipal-la-cisterna.webp': { left: 25.3, top: 30.5, width: 49.5, height: 40.0 },
 };
 const FULL_FIELD_INSET = { left: 0, top: 0, width: 100, height: 100 };
 
