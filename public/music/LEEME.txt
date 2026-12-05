@@ -15,6 +15,8 @@ de esta carpeta (public/music/):
   05-no-me-arrepiento-de-este-amor.mp3 -> No me arrepiento de este amor
   06-amar-azul-tomo-vino-y-cerveza.mp3 -> Amar Azul - Tomo Vino y Cerveza
   07-max-carra-uwaie.mp3               -> Max Carra - UWAIE
+  08-la-mosca-tse-tse-para-no-verte-mas.mp3 -> La Mosca Tsé Tsé - Para no verte más
+  09-drive-moa-moa.mp3                  -> Drive - Moa Moa
 
 El reproductor esta en la pantalla de titulo (menu principal): tiene boton de
 play/pausa, anterior/siguiente, y al terminar una cancion pasa automaticamente

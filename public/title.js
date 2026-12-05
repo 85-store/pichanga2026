@@ -14,6 +14,8 @@ const MENU_PLAYLIST = [
   { artist: 'Desconocido', title: 'No me arrepiento de este amor', file: 'music/05-no-me-arrepiento-de-este-amor.mp3' },
   { artist: 'Amar Azul', title: 'Tomo Vino y Cerveza', file: 'music/06-amar-azul-tomo-vino-y-cerveza.mp3' },
   { artist: 'Max Carra', title: 'UWAIE', file: 'music/07-max-carra-uwaie.mp3' },
+  { artist: 'La Mosca Tsé Tsé', title: 'Para no verte más', file: 'music/08-la-mosca-tse-tse-para-no-verte-mas.mp3' },
+  { artist: 'Drive', title: 'Moa Moa', file: 'music/09-drive-moa-moa.mp3' },
 ];
 
 const menuAudio = new Audio();
