@@ -102,6 +102,10 @@ async function getMarketStatus(db) {
   const seasonYear = await require('./season').getCurrentSeasonYear(db);
   const club = await db.prepare('SELECT * FROM clubs WHERE id = ?').get(career.club_id);
   const window = await getMarketWindow(db, seasonYear, club.division);
+  // Se necesita tambien fuera de getMarketWindow: ensureIncomingOffers la usa
+  // para regenerar un lote de ofertas nuevo en cada jornada (ver mas abajo),
+  // no solo una vez por ventana entera.
+  const jornada = (await getNextJornada(db, seasonYear, club.division)) || 0;
 
   // Solo se vuelve a pedir el club si ensureBudgetTopup pudo haber cambiado el
   // presupuesto; sin ventana abierta el SELECT de arriba ya sirve, evitando
@@ -115,6 +119,7 @@ async function getMarketStatus(db) {
   return {
     open: window != null,
     window,
+    jornada,
     seasonYear,
     budget: finalClub.budget,
     clubId: finalClub.id,
@@ -460,12 +465,17 @@ async function declineCounterOffer(db, offerId) {
   return { ok: true };
 }
 
-// Ofertas entrantes de otros clubes por jugadores del plantel del usuario,
-// generadas una vez por ventana, en el mismo espiritu que los job_offers.
-async function ensureIncomingOffers(db, seasonYear, window, myClubId) {
+// Ofertas entrantes de otros clubes por jugadores del plantel del usuario. Se
+// regeneran por jornada (no una sola vez para toda la ventana, que podia
+// durar varias): antes, pasada la primera carga de la pantalla de mercado en
+// una ventana, no volvia a aparecer ninguna oferta nueva hasta la ventana
+// siguiente (o hasta arrancar una partida nueva, que cae en otra
+// temporada/ventana) sin importar cuantas jornadas jugara el usuario mientras
+// tanto.
+async function ensureIncomingOffers(db, seasonYear, window, jornada, myClubId) {
   const existingRow = await db
-    .prepare('SELECT COUNT(*) as c FROM transfer_offers WHERE season_year = ? AND window = ?')
-    .get(seasonYear, window);
+    .prepare('SELECT COUNT(*) as c FROM transfer_offers WHERE season_year = ? AND window = ? AND jornada = ?')
+    .get(seasonYear, window, jornada);
   if (existingRow.c > 0) return;
 
   const myPlayers = await db
@@ -475,19 +485,29 @@ async function ensureIncomingOffers(db, seasonYear, window, myClubId) {
     .all(myClubId);
   if (!myPlayers.length) return;
 
+  // No se le vuelve a ofrecer un jugador que ya tiene una oferta pendiente sin
+  // responder (de esta o de una jornada anterior), para no acumular varias
+  // ofertas simultaneas por el mismo jugador.
+  const pendingRows = await db
+    .prepare(`SELECT DISTINCT player_id FROM transfer_offers WHERE season_year = ? AND status = 'pendiente'`)
+    .all(seasonYear);
+  const pendingIds = new Set(pendingRows.map((r) => r.player_id));
+  const eligiblePlayers = myPlayers.filter((p) => !pendingIds.has(p.id));
+  if (!eligiblePlayers.length) return;
+
   const otherClubRows = await db.prepare('SELECT id FROM clubs WHERE active = 1 AND id != ?').all(myClubId);
   const otherClubs = otherClubRows.map((c) => c.id);
   if (!otherClubs.length) return;
 
   const insert = db.prepare(
-    `INSERT INTO transfer_offers (season_year, window, player_id, buyer_club_id, offer_amount) VALUES (?, ?, ?, ?, ?)`
+    `INSERT INTO transfer_offers (season_year, window, jornada, player_id, buyer_club_id, offer_amount) VALUES (?, ?, ?, ?, ?, ?)`
   );
 
   // Los jugadores puestos en transferibles por el usuario tienen mucho mas
   // chance de recibir una oferta (y con un piso de rating mas bajo), ya que
   // esa es justamente la señal de que el usuario quiere desprenderse de ellos.
-  const listed = myPlayers.filter((p) => p.transfer_listed && p.rating >= 48).sort(() => Math.random() - 0.5);
-  const others = myPlayers.filter((p) => !p.transfer_listed && p.rating >= 58).sort(() => Math.random() - 0.5);
+  const listed = eligiblePlayers.filter((p) => p.transfer_listed && p.rating >= 48).sort(() => Math.random() - 0.5);
+  const others = eligiblePlayers.filter((p) => !p.transfer_listed && p.rating >= 58).sort(() => Math.random() - 0.5);
   const baseCount = randInt(0, 3);
   const offerCount = listed.length ? Math.max(baseCount, Math.min(listed.length, 2)) : baseCount;
   const candidates = [...listed, ...others];
@@ -495,12 +515,12 @@ async function ensureIncomingOffers(db, seasonYear, window, myClubId) {
     const age = ageInSeason(player.birth_date, seasonYear);
     const value = estimateMarketValue(player.rating, player.potential, age);
     const amount = Math.round(value * (0.85 + Math.random() * 0.5));
-    await insert.run(seasonYear, window, player.id, pick(otherClubs), amount);
+    await insert.run(seasonYear, window, jornada, player.id, pick(otherClubs), amount);
   }
 }
 
-async function getIncomingOffers(db, myClubId, seasonYear, window) {
-  await ensureIncomingOffers(db, seasonYear, window, myClubId);
+async function getIncomingOffers(db, myClubId, seasonYear, window, jornada) {
+  await ensureIncomingOffers(db, seasonYear, window, jornada || 0, myClubId);
   return db
     .prepare(
       `SELECT tof.*, p.full_name as player_name, p.rating, p.position,

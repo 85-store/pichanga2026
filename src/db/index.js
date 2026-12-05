@@ -9,7 +9,7 @@ const SCHEMA_PATH = path.join(__dirname, 'schema.sql');
 // columna, una migracion de tabla, o se cambie BUDGET_TOPUP_VERSION) - es lo
 // que hace que ese guardado vuelva a pasar por toda la cadena de migracion
 // una vez mas. Si no se sube, un guardado que ya esta al dia se la salta.
-const SCHEMA_VERSION = 4;
+const SCHEMA_VERSION = 5;
 
 async function columnExists(db, table, column) {
   const rows = await db.prepare(`PRAGMA table_info(${table})`).all();
@@ -163,6 +163,16 @@ async function migrate(db) {
   }
   if (!(await columnExists(db, 'players', 'transfer_listed'))) {
     await db.exec('ALTER TABLE players ADD COLUMN transfer_listed INTEGER NOT NULL DEFAULT 0');
+  }
+  // Antes, ensureIncomingOffers generaba ofertas entrantes una sola vez por
+  // (temporada, ventana) entera, asi que durante una ventana de varias
+  // jornadas el usuario recibia como mucho un puñado de ofertas al principio
+  // y despues ninguna mas hasta la proxima ventana (o hasta arrancar una
+  // partida nueva, que si cae en una temporada/ventana distinta). Con esta
+  // columna se regenera un lote nuevo cada jornada mientras la ventana siga
+  // abierta (ver ensureIncomingOffers en market.js).
+  if (!(await columnExists(db, 'transfer_offers', 'jornada'))) {
+    await db.exec('ALTER TABLE transfer_offers ADD COLUMN jornada INTEGER NOT NULL DEFAULT 0');
   }
   // El orden importa: migrateCareerEventsKind reconstruye la tabla con el
   // esquema viejo (sin written_response) si venia de antes de 'hinchada', asi

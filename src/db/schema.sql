@@ -250,6 +250,7 @@ CREATE TABLE IF NOT EXISTS transfer_offers (
   buyer_club_id INTEGER NOT NULL REFERENCES clubs(id),
   offer_amount INTEGER NOT NULL,
   status TEXT NOT NULL DEFAULT 'pendiente' CHECK (status IN ('pendiente', 'aceptada', 'rechazada', 'expirada')),
+  jornada INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 

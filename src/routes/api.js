@@ -765,7 +765,7 @@ function buildApiRouter() {
       const db = req.db;
       const status = await getMarketStatus(db);
       if (!status.open || !status.clubId) return res.json([]);
-      res.json(await getIncomingOffers(db, status.clubId, status.seasonYear, status.window));
+      res.json(await getIncomingOffers(db, status.clubId, status.seasonYear, status.window, status.jornada));
     } catch (err) {
       res.status(500).json({ error: err.message });
     }
