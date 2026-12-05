@@ -133,7 +133,6 @@ window.openMatchViewer = async function openMatchViewer(kind, id) {
     timer: null,
     controlSide: 'home',
     subOutId: null,
-    repoAId: null,
     tickInFlight: false,
   };
 
@@ -453,10 +452,6 @@ function renderMatchShell() {
             <h4>Cambios</h4>
             <div id="subs-form"></div>
           </div>
-          <div class="reposition-panel">
-            <h4>🔄 Cambiar posición</h4>
-            <div id="reposition-form"></div>
-          </div>
         </div>
       </div>
     </div>
@@ -481,7 +476,6 @@ function renderMatchShell() {
   renderTacticsForm();
   renderSubsForm();
   renderInspireForm();
-  renderRepositionForm();
   renderStats();
   renderTicker();
 
@@ -560,7 +554,6 @@ function handleAdvanceResult(res, skipAnimation) {
   renderStats();
   renderTicker();
   renderInspireForm();
-  renderRepositionForm();
 
   if (res.finished) {
     clearInterval(mx.timer);
@@ -999,7 +992,26 @@ function renderControlBoard(formationName) {
   const onField = side.lineup.filter((p) => p.onField);
   renderFormationBoard(boardEl, onField, formationName, {
     selectedId: mx.subOutId,
-    onTokenClick: (player) => {
+    onTokenClick: async (player) => {
+      // Si ya hay un jugador de cancha seleccionado y se toca a otro distinto
+      // (ninguno arquero), se interpreta como "cambiar de posicion" entre
+      // ambos en vez de seleccionarlo para salir en un cambio: asi la pizarra
+      // sirve para las dos cosas sin un boton aparte que confundia.
+      const prev = mx.subOutId != null ? onField.find((p) => p.id === mx.subOutId) : null;
+      if (prev && prev.id !== player.id && prev.position !== 'Portero' && player.position !== 'Portero') {
+        try {
+          mx.view = await matchApi(mx.kind, mx.id, '/reposition', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ side: mx.controlSide, playerAId: prev.id, playerBId: player.id }),
+          });
+          mx.subOutId = null;
+          renderTacticsForm();
+          renderSubsForm();
+        } catch (e) {
+          alert('No se pudo cambiar de posición: ' + e.message);
+        }
+        return;
+      }
       mx.subOutId = mx.subOutId === player.id ? null : player.id;
       renderControlBoard(formationName);
       renderSubsForm();
@@ -1023,7 +1035,7 @@ function renderSubsForm() {
   const outPlayer = mx.subOutId != null ? side.lineup.find((p) => p.id === mx.subOutId && p.onField) : null;
   if (!outPlayer) {
     mx.subOutId = null;
-    box.innerHTML = `<div class="empty-note">Click en un jugador de la pizarra para elegir a quién sacar (${side.subsUsed}/5 cambios usados).</div>`;
+    box.innerHTML = `<div class="empty-note">Click en un jugador de la pizarra para elegir a quién sacar (${side.subsUsed}/5 cambios usados). Para cambiar de posición, toca dos jugadores de cancha seguidos.</div>`;
     return;
   }
   box.innerHTML = `
@@ -1047,64 +1059,8 @@ function renderSubsForm() {
         mx.subOutId = null;
         renderSubsForm();
         renderTacticsForm();
-        renderRepositionForm();
       } catch (e) {
         alert('No se pudo hacer el cambio: ' + e.message);
-      }
-    });
-  });
-}
-
-function renderRepositionForm() {
-  const box = document.getElementById('reposition-form');
-  if (!box || !mx.view) return;
-  const side = mx.view[mx.controlSide];
-  const onField = side.lineup.filter((p) => p.onField && p.position !== 'Portero');
-  if (onField.length < 2) {
-    mx.repoAId = null;
-    box.innerHTML = '<div class="empty-note">No hay suficientes jugadores de cancha para cambiar de posición.</div>';
-    return;
-  }
-
-  const playerA = mx.repoAId != null ? onField.find((p) => p.id === mx.repoAId) : null;
-  if (!playerA) {
-    mx.repoAId = null;
-    box.innerHTML = `
-      <div class="sub-bench-list">
-        ${onField.map((p) => `<button class="ctl-btn repo-btn" data-pid="${p.id}">${escHtml(p.full_name)} (${p.position})</button>`).join('')}
-      </div>`;
-    box.querySelectorAll('.repo-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        mx.repoAId = Number(btn.dataset.pid);
-        renderRepositionForm();
-      });
-    });
-    return;
-  }
-
-  const others = onField.filter((p) => p.id !== playerA.id);
-  box.innerHTML = `
-    <div class="sub-out-label">Mover a <strong>${escHtml(playerA.full_name)}</strong> (${playerA.position}) — elige con quién cambia:</div>
-    <div class="sub-bench-list">
-      ${others.map((p) => `<button class="ctl-btn repo-btn" data-pid="${p.id}">${escHtml(p.full_name)} (${p.position})</button>`).join('')}
-    </div>
-    <button class="ctl-btn" id="repo-cancel-btn">Cancelar</button>`;
-  document.getElementById('repo-cancel-btn').addEventListener('click', () => {
-    mx.repoAId = null;
-    renderRepositionForm();
-  });
-  box.querySelectorAll('.repo-btn').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      try {
-        mx.view = await matchApi(mx.kind, mx.id, '/reposition', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ side: mx.controlSide, playerAId: playerA.id, playerBId: btn.dataset.pid }),
-        });
-        mx.repoAId = null;
-        renderRepositionForm();
-        renderTacticsForm();
-      } catch (e) {
-        alert('No se pudo cambiar de posición: ' + e.message);
       }
     });
   });

@@ -646,10 +646,10 @@ ul.event-list li .ev-season { color: var(--accent); font-weight: 700; margin-rig
 .speed-group { display: flex; gap: 4px; }
 .speed-btn.active { background: var(--accent-2); color: #fff; border-color: var(--accent-2); }
 
-.stats-panel, .ticker-panel, .events-panel, .tactics-panel, .subs-panel, .inspire-panel, .reposition-panel {
+.stats-panel, .ticker-panel, .events-panel, .tactics-panel, .subs-panel, .inspire-panel {
   background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;
 }
-.stats-panel h4, .ticker-panel h4, .events-panel h4, .tactics-panel h4, .subs-panel h4, .inspire-panel h4, .reposition-panel h4 {
+.stats-panel h4, .ticker-panel h4, .events-panel h4, .tactics-panel h4, .subs-panel h4, .inspire-panel h4 {
   margin: 0 0 8px 0; font-size: 12px; text-transform: uppercase; color: var(--text-dim); display: flex; justify-content: space-between; align-items: center;
 }
 
