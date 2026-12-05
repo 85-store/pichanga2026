@@ -7,6 +7,7 @@ const { rollMatchInjury, getInjuryProgressStmts } = require('./injuries');
 const { recordMatchStats } = require('./finalize-match');
 const { FORMATIONS } = require('./formations');
 const { isRivalryPair } = require('./career-events');
+const { advanceBracketIfRoundComplete } = require('./copa');
 const {
   HOME_ADVANTAGE,
   MENTALITY_ATTACK,
@@ -1062,6 +1063,21 @@ async function finalize(db, session, opts) {
   // "pegado" (ver el comentario mas arriba sobre finalizeStmts).
   finalizeStmts.push(...(await getInjuryProgressStmts(db, session.seasonYear, 1)));
   await db.batch(finalizeStmts);
+
+  // Partido de Copa Chile jugado en vivo: a diferencia del motor rapido
+  // (playCopaMatch en copa.js, que llama esto mismo), este resultado se
+  // escribe arriba con su propio UPDATE, asi que hace falta el mismo chequeo
+  // aca para que el cuadro arme la siguiente ronda solo apenas esta
+  // (posiblemente el ultimo partido pendiente de la ronda, el del usuario)
+  // quede jugado - sin esperar a que alguien entre a la pantalla de la Copa.
+  if (session.kind === 'copa') {
+    try {
+      const row = await db.prepare('SELECT round_order FROM copa_matches WHERE id = ?').get(session.rowId);
+      if (row) await advanceBracketIfRoundComplete(db, session.seasonYear, row.round_order);
+    } catch (err) {
+      console.error('advanceBracketIfRoundComplete fallo:', err);
+    }
+  }
 
   // Titulo que se festeja de inmediato (pantalla de felicitaciones), solo
   // cuando el partido recien terminado fue el que definio el campeonato y lo

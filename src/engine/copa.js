@@ -109,8 +109,45 @@ async function playCopaMatch(db, seasonYear, match) {
   });
 
   await applyCopaEliminationHit(db, seasonYear, match, winnerClubId);
+  await advanceBracketIfRoundComplete(db, seasonYear, match.round_order);
 
   return { ...match, home_goals: result.homeGoals, away_goals: result.awayGoals, played: 1, winner_club_id: winnerClubId, decided_by_penalties: decidedByPenalties };
+}
+
+// Si la ronda roundOrder ya tiene todos sus partidos jugados y la siguiente
+// ronda todavia no se armo, genera su cruce de inmediato. Antes esto solo
+// pasaba al apretar a mano "Simular siguiente ronda" en la pantalla de la
+// Copa: si esa ronda ya habia quedado completa de pasada (p.ej. el ultimo
+// partido que faltaba era el propio del usuario, jugado en vivo), el cuadro
+// se quedaba una ronda entera sin avanzar hasta que alguien entrara ahi y
+// apretara el boton solo para esto. Se llama desde playCopaMatch y desde el
+// partido en vivo (live-match.js) cada vez que se termina de jugar un
+// partido de Copa Chile, asi el cuadro se arma solo.
+async function advanceBracketIfRoundComplete(db, seasonYear, roundOrder) {
+  const nextRoundOrder = roundOrder + 1;
+  if (!ROUND_NAMES[nextRoundOrder]) return false;
+
+  const pending = await db
+    .prepare('SELECT COUNT(*) as c FROM copa_matches WHERE season_year = ? AND round_order = ? AND played = 0')
+    .get(seasonYear, roundOrder);
+  if (pending.c > 0) return false;
+
+  const existingNext = await db
+    .prepare('SELECT COUNT(*) as c FROM copa_matches WHERE season_year = ? AND round_order = ?')
+    .get(seasonYear, nextRoundOrder);
+  if (existingNext.c > 0) return false;
+
+  const allRoundMatches = await db
+    .prepare('SELECT * FROM copa_matches WHERE season_year = ? AND round_order = ? ORDER BY slot')
+    .all(seasonYear, roundOrder);
+  const winners = allRoundMatches.map((m) => m.winner_club_id);
+  const insert = db.prepare(
+    `INSERT INTO copa_matches (season_year, round_name, round_order, slot, home_club_id, away_club_id) VALUES (?, ?, ?, ?, ?, ?)`
+  );
+  for (let i = 0; i < winners.length / 2; i++) {
+    await insert.run(seasonYear, ROUND_NAMES[nextRoundOrder], nextRoundOrder, i, winners[i * 2], winners[i * 2 + 1]);
+  }
+  return true;
 }
 
 // Si el club que dirige el usuario acaba de quedar eliminado (es eliminacion
@@ -239,6 +276,7 @@ async function getCopaChampion(db, seasonYear) {
 module.exports = {
   ROUND_NAMES,
   generateCopaDraw,
+  advanceBracketIfRoundComplete,
   getBracket,
   isCopaComplete,
   simulateNextCopaRound,
