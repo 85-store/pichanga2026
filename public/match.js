@@ -33,6 +33,8 @@ const STADIUM_BY_CLUB_NAME = {
   'Unión Española': 'stadiums/santa-laura.jpg',
   'Audax Italiano': 'stadiums/bicentenario-la-florida.jpg',
   Palestino: 'stadiums/municipal-la-cisterna.webp',
+  Cobresal: 'stadiums/cobre-salvador.jpg',
+  Huachipato: 'stadiums/cap-talcahuano.jpg',
 };
 
 function stadiumImageFor(homeClub) {
@@ -53,6 +55,8 @@ const STADIUM_FIELD_INSET = {
   'stadiums/santa-laura.jpg': { left: 15.8, top: 23.0, width: 67.9, height: 60.3 },
   'stadiums/bicentenario-la-florida.jpg': { left: 10.0, top: 18.8, width: 79.9, height: 67.0 },
   'stadiums/municipal-la-cisterna.webp': { left: 25.3, top: 30.5, width: 49.5, height: 40.0 },
+  'stadiums/cobre-salvador.jpg': { left: 17.6, top: 20.5, width: 65.8, height: 51.0 },
+  'stadiums/cap-talcahuano.jpg': { left: 22.8, top: 19.0, width: 53.4, height: 61.0 },
 };
 const FULL_FIELD_INSET = { left: 0, top: 0, width: 100, height: 100 };
 
