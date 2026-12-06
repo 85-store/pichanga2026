@@ -8,6 +8,7 @@ const { recordMatchStats } = require('./finalize-match');
 const { FORMATIONS } = require('./formations');
 const { isRivalryPair } = require('./career-events');
 const { advanceBracketIfRoundComplete } = require('./copa');
+const { advanceBracketIfStageComplete } = require('./copa-liga');
 const {
   HOME_ADVANTAGE,
   MENTALITY_ATTACK,
@@ -1076,6 +1077,12 @@ async function finalize(db, session, opts) {
       if (row) await advanceBracketIfRoundComplete(db, session.seasonYear, row.round_order);
     } catch (err) {
       console.error('advanceBracketIfRoundComplete fallo:', err);
+    }
+  } else if (session.kind === 'copa-liga' && (session.clStage === 'grupos' || session.clStage === 'semifinal')) {
+    try {
+      await advanceBracketIfStageComplete(db, session.seasonYear, session.clStage);
+    } catch (err) {
+      console.error('advanceBracketIfStageComplete fallo:', err);
     }
   }
 

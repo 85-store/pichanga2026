@@ -186,7 +186,24 @@ async function playCopaLigaMatch(db, seasonYear, match, { allowPenalties }) {
     events: result.events,
   });
 
+  await advanceBracketIfStageComplete(db, seasonYear, match.stage);
+
   return { ...match, home_goals: result.homeGoals, away_goals: result.awayGoals, played: 1, winner_club_id: winnerClubId, decided_by_penalties: decidedByPenalties };
+}
+
+// Igual idea que advanceBracketIfRoundComplete en copa.js: ensureSemifinals y
+// ensureFinal ya eran idempotentes, pero antes solo se llamaban desde el paso
+// manual del boton "Simular siguiente etapa" (advanceCopaLiga). Si el ultimo
+// partido pendiente de grupos o de semifinal era el propio del usuario
+// (jugado en vivo, que no pasa por advanceCopaLiga), el cuadro se quedaba
+// completo pero sin armar la siguiente fase hasta que alguien entrara a la
+// pantalla y apretara ese boton solo para esto.
+async function advanceBracketIfStageComplete(db, seasonYear, stage) {
+  if (stage === 'grupos') {
+    if (await isGroupStageComplete(db, seasonYear)) await ensureSemifinals(db, seasonYear);
+  } else if (stage === 'semifinal') {
+    if (await isSemifinalStageComplete(db, seasonYear)) await ensureFinal(db, seasonYear);
+  }
 }
 
 // Simula una sola ronda (jornada) de un grupo: la que contiene anchorMatchId
@@ -476,6 +493,7 @@ async function applyCopaLigaEliminationHit(db, seasonYear, clubIds, { reason, co
 module.exports = {
   GROUP_NAMES,
   ensureCopaLigaDraw,
+  advanceBracketIfStageComplete,
   getGroupClubs,
   getGroupStandings,
   getAllGroupsOverview,
