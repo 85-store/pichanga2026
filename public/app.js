@@ -625,6 +625,24 @@ function standingsRowClass(idx, total, s) {
   return '';
 }
 
+// Indicador aproximado de zona de copas internacionales segun la posicion
+// actual en la tabla de Primera A (si la temporada terminara ahora). La
+// clasificacion real final puede variar por Copa de la Liga/Copa Chile
+// (ver src/engine/international.js), por eso el titulo aclara "si terminara hoy".
+function conmebolZoneBadge(idx, division) {
+  if (division !== 'Primera A') return '';
+  if (idx <= 1) {
+    return '<span class="conmebol-badge conmebol-lib-grupos" title="Si la temporada terminara hoy: Libertadores, fase de grupos">🌎L</span>';
+  }
+  if (idx === 2 || idx === 3) {
+    return '<span class="conmebol-badge conmebol-lib-previa" title="Si la temporada terminara hoy: Libertadores, fase previa">🌎L·P</span>';
+  }
+  if (idx >= 4 && idx <= 6) {
+    return '<span class="conmebol-badge conmebol-sudamericana" title="Si la temporada terminara hoy: Copa Sudamericana">🌎S</span>';
+  }
+  return '';
+}
+
 async function renderLeagueView(division) {
   state.partidosLeagueDivision = division;
   const divKey = division === 'Primera B' ? 'b' : 'a';
@@ -664,7 +682,7 @@ function renderLeagueData(data) {
       const hl = s.club_id === state.highlightClubId ? 'highlight-club' : '';
       return `
       <tr class="${zone} ${hl}">
-        <td>${idx + 1}</td>
+        <td>${idx + 1} ${conmebolZoneBadge(idx, division)}</td>
         <td class="team-cell">${crestImg(club, 20)} ${escapeHtml(s.name)}</td>
         <td>${s.pj}</td>
         <td>${s.g}</td>
