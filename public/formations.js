@@ -61,11 +61,24 @@ function boardShortName(fullName) {
   return parts[parts.length - 1] || fullName || '';
 }
 
-// Asigna cada jugador a un puesto de la formacion (agrupado por posicion,
-// mejor rating primero) para dibujar la pizarra. No es una asignacion
-// persistente, solo una aproximacion visual.
+// Asigna cada jugador a un puesto de la formacion para dibujar la pizarra.
+// Si el jugador ya trae su propio `slot` (viene del partido en vivo - ver
+// live-match.js's buildSquad/reassignOnFieldSlots/repositionPlayersNow, la
+// fuente de verdad del backend) se usa tal cual, sin recalcular nada: antes
+// esta funcion siempre reordenaba todo el grupo por rating e ignoraba el slot
+// real, asi que cualquier cambio (un cambio de jugador, un refuerzo de
+// inspirePlayer que subia el rating) hacia que TODO el grupo se reacomodara
+// visualmente en la pizarra sin que el usuario tocara nada - el bug de
+// "las posiciones cambian solas" reportado por el usuario. Solo se recalcula
+// por rating (aproximacion visual, no persistente) cuando no hay slot - p.ej.
+// la planilla previa al partido (app.js/tactics.js), donde todavia no existe
+// una sesion de partido en vivo.
 function assignFormationSlots(players, formationName) {
   const formation = CLIENT_FORMATIONS[formationName] || CLIENT_FORMATIONS['4-4-2'];
+  if (players.length && players.every((p) => p.slot)) {
+    return players.map((p) => ({ player: p, x: p.slot.x, y: p.slot.y }));
+  }
+
   const byGroup = { GK: [], DEF: [], MID: [], FWD: [] };
   for (const p of [...players].sort((a, b) => (b.rating || 0) - (a.rating || 0))) {
     const g = CLIENT_POSITION_TO_GROUP[p.position] || 'MID';

@@ -180,6 +180,33 @@ function buildSquad(players, formationName, customLineupIds) {
   return { lineup, bench };
 }
 
+// Recalcula el `slot` (puesto en la pizarra: grupo + x/y) de los titulares de
+// `target` para que calcen con `formationName`. Solo se llama cuando el
+// usuario cambia la formacion a mitad de partido (setTacticsNow mas abajo):
+// sin esto, el slot de cada titular quedaba pegado a la formacion vieja para
+// siempre (buildSquad solo lo asigna una vez, al armar el partido), y la
+// pizarra del cliente (public/formations.js) terminaba reinventando la
+// posicion de todos por rating en cada render para disimularlo - el origen
+// real del bug "las posiciones cambian solas" que reporto el usuario.
+function reassignOnFieldSlots(target, formationName) {
+  const formation = FORMATIONS[formationName] || FORMATIONS['4-4-2'];
+  const onField = target.lineup.filter((p) => p.onField).sort((a, b) => b.rating - a.rating);
+  const byGroup = {
+    GK: onField.filter((p) => p.position === 'Portero'),
+    DEF: onField.filter((p) => p.position === 'Defensa'),
+    MID: onField.filter((p) => p.position === 'Mediocampista'),
+    FWD: onField.filter((p) => p.position === 'Delantero'),
+  };
+  const used = new Set();
+  for (const slot of formation.slots) {
+    let player = byGroup[slot.group].find((p) => !used.has(p.id));
+    if (!player) player = onField.find((p) => !used.has(p.id));
+    if (!player) continue;
+    used.add(player.id);
+    player.slot = { group: slot.group, x: slot.x, y: slot.y };
+  }
+}
+
 function publicPlayer(p) {
   return {
     id: p.id,
@@ -190,6 +217,7 @@ function publicPlayer(p) {
     onField: !!p.onField,
     yellow: p.yellow || 0,
     pos: p.pos || null,
+    slot: p.slot || null,
     inspired: !!p.inspired,
   };
 }
@@ -554,7 +582,23 @@ function tryAutoSubstitute(session, sideKey, outPlayer) {
   if (side.subsUsed >= 5) return null;
   const pool = side.bench.filter((p) => !p.used);
   if (!pool.length) return null;
+  // Si no queda nadie libre en el banco de la misma posicion que el jugador
+  // forzado a salir (lesion/expulsion), se prefiere la posicion mas cercana
+  // en la cancha antes que cualquiera del banco al azar - evita que, p.ej.,
+  // un arquero termine entrando como delantero de emergencia.
+  const ADJACENT_POSITIONS = {
+    Portero: [],
+    Defensa: ['Mediocampista', 'Delantero'],
+    Mediocampista: ['Defensa', 'Delantero'],
+    Delantero: ['Mediocampista', 'Defensa'],
+  };
   let replacement = pool.find((p) => p.position === outPlayer.position);
+  if (!replacement) {
+    for (const pos of ADJACENT_POSITIONS[outPlayer.position] || []) {
+      replacement = pool.find((p) => p.position === pos);
+      if (replacement) break;
+    }
+  }
   if (!replacement) replacement = pool[0];
   replacement.used = true;
   replacement.onField = true;
@@ -1412,7 +1456,9 @@ async function setTacticsNow(uid, db, kind, id, side, tactics, managedClubId) {
   const target = session[side];
   if (!target) throw new Error('Equipo invalido.');
   assertControlsSide(session, side, managedClubId);
+  const formationChanged = tactics.formation && tactics.formation !== target.tactics.formation;
   target.tactics = { ...target.tactics, ...tactics };
+  if (formationChanged) reassignOnFieldSlots(target, target.tactics.formation);
   // La tactica aplicada en vivo pasa a ser la tactica de cabecera del club,
   // para que el motor rapido la siga usando en partidos futuros.
   await saveClubTactics(db, target.clubId, target.tactics);
