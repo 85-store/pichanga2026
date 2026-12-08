@@ -300,6 +300,12 @@ function publicView(session) {
 // "estado de animo" variable de la gente, para que no sea siempre igual entre
 // partidos equivalentes. Se usa solo para escalar que tan probable es un
 // incidente dinamico en el partido (nunca para forzarlo).
+// Historial real de incidentes/suspensiones de la hinchada de Universidad de
+// Chile (clausuras de estadio, partidos a puertas cerradas) justifica una
+// tension base mas alta que el resto de los clubes, independiente de como
+// vaya la campaña.
+const UNIVERSIDAD_DE_CHILE_CLUB_ID = 10;
+
 async function computeCrowdTension(db, session, sideKey) {
   const side = session[sideKey];
   const opp = session[otherSide(sideKey)];
@@ -312,6 +318,7 @@ async function computeCrowdTension(db, session, sideKey) {
   } catch {
     // tabla career inexistente u otra situacion rara: se ignora, queda en 1.
   }
+  if (side.clubId === UNIVERSIDAD_DE_CHILE_CLUB_ID) tension *= 1.4;
   if (isRivalryPair(side.name, opp.name)) tension *= 1.7;
   if (
     session.kind === 'copa' ||
@@ -324,7 +331,7 @@ async function computeCrowdTension(db, session, sideKey) {
     tension *= 1.25;
   }
   tension *= randRange(0.85, 1.15);
-  return Math.max(0.5, Math.min(3, tension));
+  return Math.max(0.5, Math.min(4, tension));
 }
 
 async function startMatch(uid, db, kind, id, seasonYear, options) {

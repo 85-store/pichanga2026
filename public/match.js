@@ -1111,6 +1111,10 @@ function renderInspireForm() {
 }
 
 function showSummary(summary) {
+  if (summary.suspended) {
+    showSuspendedSummary(summary);
+    return;
+  }
   const { home, away } = mx.view;
   const clasicoGroup = findClasicoGroup(home, away);
   const afterChampion = () =>
@@ -1120,6 +1124,29 @@ function showSummary(summary) {
     return;
   }
   afterChampion();
+}
+
+// Pantalla cuando el partido termino por suspension definitiva (incidente
+// grave en el estadio) en vez de llegar al minuto 90: explica el motivo en
+// vez de mostrar el resumen normal, ya que no hubo partido completo.
+function showSuspendedSummary(summary) {
+  const overlay = document.querySelector('.match-overlay');
+  const { home, away } = mx.view;
+  const backdrop = document.createElement('div');
+  backdrop.className = 'summary-modal-backdrop';
+  backdrop.innerHTML = `
+    <div class="summary-modal">
+      <h2>⚠ Partido suspendido</h2>
+      <div class="sub">${escHtml(home.shortName || home.name)} ${summary.homeGoals} - ${summary.awayGoals} ${escHtml(away.shortName || away.name)}</div>
+      <p>El árbitro suspendió el partido en forma definitiva por: <strong>${escHtml(summary.suspensionReason || 'incidente en el estadio')}</strong>.</p>
+      <p class="sub">El resultado queda sujeto a resolución posterior según las reglas de la competición.</p>
+      <button class="close-btn" id="match-summary-close">Cerrar</button>
+    </div>`;
+  overlay.appendChild(backdrop);
+  document.getElementById('match-summary-close').addEventListener('click', () => {
+    closeMatchViewer();
+    if (window.onMatchFinished) window.onMatchFinished();
+  });
 }
 
 // Pantalla de felicitaciones al salir campeon de una final que se jugo en
