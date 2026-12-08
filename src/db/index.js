@@ -174,6 +174,12 @@ async function migrate(db) {
   if (!(await columnExists(db, 'transfer_offers', 'jornada'))) {
     await db.exec('ALTER TABLE transfer_offers ADD COLUMN jornada INTEGER NOT NULL DEFAULT 0');
   }
+  // Pais del club: solo se usa para mostrar bandera/pais de los rivales
+  // ficticios de Libertadores/Sudamericana (ver engine/conmebol.js); los
+  // clubes chilenos reales quedan con country = NULL.
+  if (!(await columnExists(db, 'clubs', 'country'))) {
+    await db.exec('ALTER TABLE clubs ADD COLUMN country TEXT');
+  }
   // El orden importa: migrateCareerEventsKind reconstruye la tabla con el
   // esquema viejo (sin written_response) si venia de antes de 'hinchada', asi
   // que el ALTER ADD COLUMN de written_response va despues de esa y antes de

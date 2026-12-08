@@ -19,6 +19,12 @@ const {
   getCopaLigaFinalists,
 } = require('../engine/copa-liga');
 const { getInternationalQualifications } = require('../engine/international');
+const {
+  getQualifierClubIds,
+  getGroupStandings: getConmebolGroupStandings,
+  getBracket: getConmebolBracket,
+  playConmebolMatch,
+} = require('../engine/conmebol');
 const { getSuperCopa, isSuperCopaComplete, advanceSuperCopa } = require('../engine/super-copa');
 const { healAllInjuries } = require('../engine/injuries');
 const { getCareer, getPendingOffers, acceptOffer, declineOffer, resignFromClub } = require('../engine/board');
@@ -336,6 +342,101 @@ function buildApiRouter() {
         }
       }
       const result = await advanceCopaLiga(db, seasonYear);
+      res.json(result);
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Copa Libertadores / Copa Sudamericana: cada cupo chileno clasificado
+  // (ver international.js) corre su propia llave independiente (ver
+  // conmebol.js), asi que la vista agrupa por qualifierClubId en vez de
+  // devolver un solo grupo/bracket como /copa-liga.
+  async function buildConmebolOverview(db, seasonYear, competition) {
+    const qualifierClubIds = await getQualifierClubIds(db, seasonYear, competition);
+    const qualifiers = [];
+    for (const clubId of qualifierClubIds) {
+      const club = await db.prepare('SELECT id, name, short_name, crest_url, country FROM clubs WHERE id = ?').get(clubId);
+      const group = await getConmebolGroupStandings(db, seasonYear, competition, clubId);
+      const bracket = await getConmebolBracket(db, seasonYear, competition, clubId);
+      const lastStage = bracket[bracket.length - 1];
+      const finalStage = bracket.find((s) => s.stage === 'final');
+      const champion = finalStage && finalStage.matches[0].played ? finalStage.matches[0].winner_club_id : null;
+      // advanceBracketIfStageComplete (conmebol.js) arma la siguiente etapa en
+      // cuanto la anterior termina, asi que si la ULTIMA etapa existente no es
+      // la final y ya esta completa, es porque qualifierClubId quedo afuera
+      // ahi mismo (si hubiera avanzado, ya existiria la etapa siguiente).
+      const eliminated = !!lastStage && lastStage.stage !== 'final' && lastStage.matches.every((m) => m.played);
+      qualifiers.push({
+        club,
+        group: group.matches.length ? group : null,
+        bracket,
+        eliminated,
+        champion,
+      });
+    }
+    return { seasonYear, competition, qualifiers };
+  }
+
+  // Juega UN partido pendiente de competition, excluyendo cualquier cruce
+  // donde participe excludeClubId (el club del usuario, que juega el suyo en
+  // vivo por separado) - mismo motivo/granularidad que /copa-liga/simulate-step.
+  async function simulateConmebolStep(db, seasonYear, competition, excludeClubId) {
+    const next = excludeClubId != null
+      ? await db
+          .prepare(
+            `SELECT * FROM conmebol_matches WHERE season_year = ? AND competition = ? AND played = 0
+             AND home_club_id != ? AND away_club_id != ?
+             ORDER BY round_order, id LIMIT 1`
+          )
+          .get(seasonYear, competition, excludeClubId, excludeClubId)
+      : await db
+          .prepare(`SELECT * FROM conmebol_matches WHERE season_year = ? AND competition = ? AND played = 0 ORDER BY round_order, id LIMIT 1`)
+          .get(seasonYear, competition);
+    if (!next) return null;
+    return playConmebolMatch(db, seasonYear, next, { allowPenalties: next.stage === 'final' });
+  }
+
+  router.get('/libertadores', async (req, res) => {
+    try {
+      const db = req.db;
+      const seasonYear = await getCurrentSeasonYear(db);
+      res.json(await buildConmebolOverview(db, seasonYear, 'Libertadores'));
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  router.post('/libertadores/simulate-step', async (req, res) => {
+    try {
+      const db = req.db;
+      const seasonYear = await getCurrentSeasonYear(db);
+      const career = await getCareer(db);
+      const result = await simulateConmebolStep(db, seasonYear, 'Libertadores', career && career.club_id);
+      if (!result) return res.status(400).json({ error: 'No hay partidos pendientes de Copa Libertadores para simular.' });
+      res.json(result);
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  router.get('/sudamericana', async (req, res) => {
+    try {
+      const db = req.db;
+      const seasonYear = await getCurrentSeasonYear(db);
+      res.json(await buildConmebolOverview(db, seasonYear, 'Sudamericana'));
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  router.post('/sudamericana/simulate-step', async (req, res) => {
+    try {
+      const db = req.db;
+      const seasonYear = await getCurrentSeasonYear(db);
+      const career = await getCareer(db);
+      const result = await simulateConmebolStep(db, seasonYear, 'Sudamericana', career && career.club_id);
+      if (!result) return res.status(400).json({ error: 'No hay partidos pendientes de Copa Sudamericana para simular.' });
       res.json(result);
     } catch (err) {
       res.status(500).json({ error: err.message });

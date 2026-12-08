@@ -371,6 +371,33 @@ CREATE TABLE IF NOT EXISTS international_qualifications (
 
 CREATE INDEX IF NOT EXISTS idx_international_qual_season ON international_qualifications(season_year);
 
+-- Partidos de Copa Libertadores/Sudamericana del club chileno clasificado
+-- (qualifier_club_id). Los rivales (home_club_id o away_club_id, el que no
+-- sea el clasificado) son clubes ficticios generados (filas reales en clubs/
+-- players con active = 0, nunca aparecen en nada domestico). Fase de grupos a
+-- partido unico (stage = 'grupo'); el resto de las fases son llaves ida y
+-- vuelta (tie_slot identifica el cruce, leg 1=ida/2=vuelta) excepto la final,
+-- que es partido unico a sede neutral (leg y tie_slot en NULL ahi).
+CREATE TABLE IF NOT EXISTS conmebol_matches (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  season_year INTEGER NOT NULL,        -- temporada en que se JUEGA (siguiente a la que otorgo el cupo)
+  competition TEXT NOT NULL CHECK (competition IN ('Libertadores', 'Sudamericana')),
+  qualifier_club_id INTEGER NOT NULL REFERENCES clubs(id),
+  stage TEXT NOT NULL CHECK (stage IN ('previa', 'grupo', 'dieciseisavos', 'octavos', 'cuartos', 'semifinal', 'final')),
+  round_order INTEGER NOT NULL DEFAULT 0,
+  tie_slot INTEGER,
+  leg INTEGER,
+  home_club_id INTEGER NOT NULL REFERENCES clubs(id),
+  away_club_id INTEGER NOT NULL REFERENCES clubs(id),
+  home_goals INTEGER,
+  away_goals INTEGER,
+  played INTEGER NOT NULL DEFAULT 0,
+  decided_by_penalties INTEGER NOT NULL DEFAULT 0,
+  winner_club_id INTEGER REFERENCES clubs(id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_conmebol_matches_season ON conmebol_matches(season_year, competition, qualifier_club_id);
+
 -- Sesion de partido en vivo (minuto a minuto): antes vivia solo en un Map en
 -- memoria del proceso, lo que la perdia cada vez que una funcion serverless
 -- distinta (u otra instancia) atendia el siguiente pedido del mismo partido,

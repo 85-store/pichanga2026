@@ -6,6 +6,7 @@ const { playCopaMatch } = require('../engine/copa');
 const liveMatch = require('../engine/live-match');
 const { saveLineup } = require('../engine/tactics');
 const { simulateGroupRound } = require('../engine/copa-liga');
+const { simulateRemainingConmebol } = require('../engine/conmebol');
 const { getUpcomingCalendar } = require('../engine/next-match');
 const { maybeStadiumFire, forfeitHomeMatch, TABLE_BY_KIND: FIRE_TABLE_BY_KIND } = require('../engine/stadium-incidents');
 
@@ -88,6 +89,15 @@ async function simulateRestOfRound(db, kind, id, seasonYear, managedClubId, uid,
     for (const { group_name } of otherGroups) {
       await simulateGroupRound(db, seasonYear, group_name, {});
     }
+  } else if (kind === 'libertadores' || kind === 'sudamericana') {
+    const match = await db.prepare('SELECT * FROM conmebol_matches WHERE id = ?').get(id);
+    if (!match) return;
+    // A diferencia de copa-liga (misma ronda/grupo nada mas), aqui se
+    // resuelve de una la llave entera del resto de los cupos clasificados
+    // (cada uno corre su propio grupo/bracket independiente, sin fecha
+    // limite propia - ver conmebol.js/season.js): solo se deja afuera
+    // cualquier cruce donde participe el club del usuario.
+    await simulateRemainingConmebol(db, seasonYear, match.competition, { excludeClubId: managedClubId });
   }
 }
 
@@ -121,6 +131,16 @@ async function assertPlaysInOrder(db, kind, id, clubId) {
     if (thisEntry && !thisEntry.canWatch) {
       throw new Error('Debes jugar antes los partidos pendientes de tu club, en orden.');
     }
+  } else if (kind === 'libertadores' || kind === 'sudamericana') {
+    if (clubId == null) return;
+    const match = await db.prepare('SELECT * FROM conmebol_matches WHERE id = ?').get(id);
+    if (!match) return;
+    if (match.home_club_id !== clubId && match.away_club_id !== clubId) return;
+    const entries = await getUpcomingCalendar(db);
+    const thisEntry = entries.find((e) => e.kind === kind && e.id === id);
+    if (thisEntry && !thisEntry.canWatch) {
+      throw new Error('Debes jugar antes los partidos pendientes de tu club, en orden.');
+    }
   }
 }
 
@@ -139,6 +159,8 @@ function buildMatchRouter() {
           supercopa: 'super_copa_matches',
           'copa-liga': 'copa_liga_matches',
           amistoso: 'friendly_matches',
+          libertadores: 'conmebol_matches',
+          sudamericana: 'conmebol_matches',
         }[req.params.kind] || 'fixtures';
       const row = await db.prepare(`SELECT * FROM ${table} WHERE id = ?`).get(Number(req.params.id));
       if (!row) return res.status(404).json({ error: 'Partido no encontrado.' });

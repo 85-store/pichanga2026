@@ -9,6 +9,7 @@ const { FORMATIONS } = require('./formations');
 const { isRivalryPair } = require('./career-events');
 const { advanceBracketIfRoundComplete } = require('./copa');
 const { advanceBracketIfStageComplete } = require('./copa-liga');
+const { advanceBracketIfStageComplete: advanceConmebolBracketIfStageComplete } = require('./conmebol');
 const {
   HOME_ADVANTAGE,
   MENTALITY_ATTACK,
@@ -66,6 +67,8 @@ const TABLE_BY_KIND = {
   supercopa: 'super_copa_matches',
   'copa-liga': 'copa_liga_matches',
   amistoso: 'friendly_matches',
+  libertadores: 'conmebol_matches',
+  sudamericana: 'conmebol_matches',
 };
 
 // Las sesiones se indexan tambien por uid: dos usuarios distintos pueden
@@ -282,7 +285,14 @@ async function computeCrowdTension(db, session, sideKey) {
     // tabla career inexistente u otra situacion rara: se ignora, queda en 1.
   }
   if (isRivalryPair(side.name, opp.name)) tension *= 1.7;
-  if (session.kind === 'copa' || session.kind === 'supercopa' || session.clStage === 'final' || session.clStage === 'semifinal') {
+  if (
+    session.kind === 'copa' ||
+    session.kind === 'supercopa' ||
+    session.clStage === 'final' ||
+    session.clStage === 'semifinal' ||
+    session.cmStage === 'final' ||
+    session.cmStage === 'semifinal'
+  ) {
     tension *= 1.25;
   }
   tension *= randRange(0.85, 1.15);
@@ -345,6 +355,7 @@ async function startMatch(uid, db, kind, id, seasonYear, options) {
     clStage: kind === 'copa-liga' ? row.stage : null,
     scStage: kind === 'supercopa' ? row.stage : null,
     roundName: kind === 'copa' ? row.round_name : null,
+    cmStage: (kind === 'libertadores' || kind === 'sudamericana') ? row.stage : null,
     managedClubId: managedClubId != null ? managedClubId : null,
     minute: 0,
     half: 1,
@@ -819,7 +830,12 @@ function currentHalfTarget(session) {
 }
 
 function isKnockout(session) {
-  return session.kind === 'copa' || session.kind === 'supercopa' || (session.kind === 'copa-liga' && session.clStage === 'final');
+  return (
+    session.kind === 'copa' ||
+    session.kind === 'supercopa' ||
+    (session.kind === 'copa-liga' && session.clStage === 'final') ||
+    ((session.kind === 'libertadores' || session.kind === 'sudamericana') && session.cmStage === 'final')
+  );
 }
 
 function pickAiHalftimeMessage(session, sideKey) {
@@ -1029,6 +1045,11 @@ async function finalize(db, session, opts) {
       sql: `UPDATE friendly_matches SET home_goals = ?, away_goals = ?, played = 1, decided_by_penalties = ?, winner_club_id = ? WHERE id = ?`,
       args: [session.home.goals, session.away.goals, decidedByPenalties, winnerClubId, session.rowId],
     });
+  } else if (session.kind === 'libertadores' || session.kind === 'sudamericana') {
+    finalizeStmts.push({
+      sql: `UPDATE conmebol_matches SET home_goals = ?, away_goals = ?, played = 1, decided_by_penalties = ?, winner_club_id = ? WHERE id = ?`,
+      args: [session.home.goals, session.away.goals, decidedByPenalties, winnerClubId, session.rowId],
+    });
   } else {
     finalizeStmts.push({
       sql: 'UPDATE fixtures SET home_goals = ?, away_goals = ?, played = 1 WHERE id = ?',
@@ -1084,6 +1105,13 @@ async function finalize(db, session, opts) {
     } catch (err) {
       console.error('advanceBracketIfStageComplete fallo:', err);
     }
+  } else if (session.kind === 'libertadores' || session.kind === 'sudamericana') {
+    try {
+      const row = await db.prepare('SELECT * FROM conmebol_matches WHERE id = ?').get(session.rowId);
+      if (row) await advanceConmebolBracketIfStageComplete(db, session.seasonYear, row);
+    } catch (err) {
+      console.error('advanceBracketIfStageComplete (conmebol) fallo:', err);
+    }
   }
 
   // Titulo que se festeja de inmediato (pantalla de felicitaciones), solo
@@ -1101,6 +1129,10 @@ async function finalize(db, session, opts) {
       championTitle = { titleName: 'Campeón Copa Chile', trophyImage: 'trophies/copa-chile.png' };
     } else if (session.kind === 'copa-liga' && session.clStage === 'final') {
       championTitle = { titleName: 'Campeón Copa de la Liga', trophyImage: 'trophies/copa-liga.png' };
+    } else if (session.kind === 'libertadores' && session.cmStage === 'final') {
+      championTitle = { titleName: 'Campeón Copa Libertadores', trophyImage: 'trophies/libertadores.png' };
+    } else if (session.kind === 'sudamericana' && session.cmStage === 'final') {
+      championTitle = { titleName: 'Campeón Copa Sudamericana', trophyImage: 'trophies/sudamericana.png' };
     }
   }
 

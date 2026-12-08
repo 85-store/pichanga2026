@@ -1378,6 +1378,8 @@ const PARTIDOS_TABS = [
   { key: 'copa-liga', label: '🏆 Copa de la Liga' },
   { key: 'supercopa', label: '⭐ Supercopa' },
   { key: 'amistosos', label: '🤝 Amistosos' },
+  { key: 'libertadores', label: '🌎 Libertadores' },
+  { key: 'sudamericana', label: '🌎 Sudamericana' },
 ];
 
 function partidosTabBarHtml(active) {
@@ -1405,6 +1407,8 @@ function renderPartidosView(tab) {
     renderSuperCopaView();
   } else if (state.partidosTab === 'amistosos') {
     renderFriendliesView();
+  } else if (state.partidosTab === 'libertadores' || state.partidosTab === 'sudamericana') {
+    renderConmebolView(state.partidosTab);
   } else {
     state.partidosTab = 'calendario';
     renderCalendarTab();

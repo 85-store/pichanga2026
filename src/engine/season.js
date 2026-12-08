@@ -17,6 +17,7 @@ const {
   getCopaLigaChampion,
 } = require('./copa-liga');
 const { computeInternationalQualifications } = require('./international');
+const { ensureConmebolBracket, simulateRemainingConmebol } = require('./conmebol');
 const { reviewSeason, setNextObjective, generateJobOffers, getCareer } = require('./board');
 const { ensureSuperCopa, playSuperCopaIfPending } = require('./super-copa');
 
@@ -25,6 +26,7 @@ async function ensureSeasonCompetitions(db, seasonYear) {
   await generateCopaDraw(db, seasonYear);
   await ensureCopaLigaDraw(db, seasonYear);
   await ensureSuperCopa(db, seasonYear);
+  await ensureConmebolBracket(db, seasonYear);
 }
 
 const SEASON_WEEKS = 40; // duracion aproximada de una temporada, para consumir semanas de recuperacion
@@ -230,6 +232,16 @@ async function doAdvanceSeason(db) {
   }
   if (Date.now() < deadline && !(await isCopaLigaComplete(db, previousYear))) {
     await simulateRemainingCopaLiga(db, previousYear, { deadline });
+  }
+  // Libertadores/Sudamericana: a diferencia de liga/Copa Chile/Copa de la
+  // Liga, no bloquean el cierre de temporada si quedan partidos pendientes
+  // (cada cupo corre su propia llave de forma independiente, sin fecha limite
+  // propia) - simplemente se terminan de resolver con el motor rapido.
+  if (Date.now() < deadline) {
+    await simulateRemainingConmebol(db, previousYear, 'Libertadores', { deadline });
+  }
+  if (Date.now() < deadline) {
+    await simulateRemainingConmebol(db, previousYear, 'Sudamericana', { deadline });
   }
 
   if (

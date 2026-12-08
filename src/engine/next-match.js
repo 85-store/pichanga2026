@@ -56,7 +56,13 @@ async function buildEntry(db, { kind, id, homeClubId, awayClubId, competition, r
 
 // Desempate cuando dos competiciones caen en la misma semana aproximada (ver
 // weekOffset en cada entry mas abajo): orden fijo solo para ese caso.
-const COMPETITION_PRIORITY = { supercopa: 0, copa: 1, 'copa-liga': 2, league: 3 };
+const COMPETITION_PRIORITY = { supercopa: 0, copa: 1, 'copa-liga': 2, libertadores: 3, sudamericana: 3, league: 4 };
+
+const CONMEBOL_STAGE_ORDER = { previa: 0, grupo: 1, dieciseisavos: 2, octavos: 3, cuartos: 4, semifinal: 5, final: 6 };
+const CONMEBOL_STAGE_LABELS = {
+  previa: 'Fase previa', grupo: 'Fase de grupos', dieciseisavos: 'Dieciseisavos',
+  octavos: 'Octavos de final', cuartos: 'Cuartos de final', semifinal: 'Semifinal', final: 'Final',
+};
 
 async function getUpcomingCalendar(db) {
   const career = await getCareer(db);
@@ -130,6 +136,36 @@ async function getUpcomingCalendar(db) {
         clubId
       )
     );
+  }
+
+  for (const competition of ['Libertadores', 'Sudamericana']) {
+    const cm = await db
+      .prepare(
+        `SELECT * FROM conmebol_matches
+         WHERE season_year = ? AND competition = ? AND played = 0
+         AND (home_club_id = ? OR away_club_id = ?)
+         ORDER BY CASE stage ${Object.entries(CONMEBOL_STAGE_ORDER)
+           .map(([stage, order]) => `WHEN '${stage}' THEN ${order}`)
+           .join(' ')} ELSE 7 END ASC, tie_slot ASC, leg ASC
+         LIMIT 1`
+      )
+      .get(seasonYear, competition, clubId, clubId);
+    if (cm) {
+      const stageLabel = CONMEBOL_STAGE_LABELS[cm.stage] || cm.stage;
+      const roundLabel = cm.leg ? `${stageLabel} · ${cm.leg === 1 ? 'Ida' : 'Vuelta'}` : stageLabel;
+      const weekOffset = 4 + CONMEBOL_STAGE_ORDER[cm.stage] * 3 + (cm.leg === 2 ? 1 : 0);
+      entries.push(
+        await buildEntry(
+          db,
+          {
+            kind: competition === 'Libertadores' ? 'libertadores' : 'sudamericana',
+            id: cm.id, homeClubId: cm.home_club_id, awayClubId: cm.away_club_id,
+            competition: `Copa ${competition}`, roundLabel, seasonYear, weekOffset,
+          },
+          clubId
+        )
+      );
+    }
   }
 
   const fixture = await db
