@@ -40,7 +40,7 @@ const STADIUM_BY_CLUB_NAME = {
 // Final de Copa Chile, Copa de la Liga y Supercopa: se juegan en sede
 // neutral (ver isNeutralVenue en live-match.js) en vez del estadio de
 // cualquiera de los dos finalistas.
-const NEUTRAL_FINAL_STADIUM = 'stadiums/nacional-neutral.jpg';
+const NEUTRAL_FINAL_STADIUM = 'stadiums/nacional-neutral.png';
 
 function stadiumImageFor(homeClub, view) {
   if (view && view.neutralVenue) return NEUTRAL_FINAL_STADIUM;
@@ -58,6 +58,7 @@ const STADIUM_FIELD_INSET = {
   'stadiums/monumental.jpg': { left: 5.6, top: 13.9, width: 88.7, height: 71.9 },
   'stadiums/claro-arena.jpg': { left: 3.1, top: 17.7, width: 93.7, height: 79.1 },
   'stadiums/estadio-nacional.jpg': { left: 18.0, top: 22.5, width: 64.0, height: 51.8 },
+  'stadiums/nacional-neutral.png': { left: 19.0, top: 27.0, width: 61.7, height: 47.5 },
   'stadiums/santa-laura.jpg': { left: 15.8, top: 23.0, width: 67.9, height: 60.3 },
   'stadiums/bicentenario-la-florida.jpg': { left: 10.0, top: 18.8, width: 79.9, height: 67.0 },
   'stadiums/municipal-la-cisterna.webp': { left: 25.3, top: 30.5, width: 49.5, height: 40.0 },
