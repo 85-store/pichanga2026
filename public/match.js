@@ -40,7 +40,7 @@ const STADIUM_BY_CLUB_NAME = {
 // Final de Copa Chile, Copa de la Liga y Supercopa: se juegan en sede
 // neutral (ver isNeutralVenue en live-match.js) en vez del estadio de
 // cualquiera de los dos finalistas.
-const NEUTRAL_FINAL_STADIUM = 'stadiums/el-teniente.jpg';
+const NEUTRAL_FINAL_STADIUM = 'stadiums/nacional-neutral.jpg';
 
 function stadiumImageFor(homeClub, view) {
   if (view && view.neutralVenue) return NEUTRAL_FINAL_STADIUM;
@@ -418,7 +418,7 @@ function renderMatchShell() {
   matchRoot.innerHTML = `
   <div class="match-overlay-backdrop">
     <div class="match-overlay">
-      ${mx.view.neutralVenue ? '<div class="neutral-venue-banner">🏟️ Estadio El Teniente — sede neutral</div>' : ''}
+      ${mx.view.neutralVenue ? '<div class="neutral-venue-banner">🏟️ Estadio Nacional — sede neutral</div>' : ''}
       <div class="match-scoreboard">
         <div class="ms-team">${crest(home.crestUrl, 36)}<span>${escHtml(home.shortName || home.name)}</span></div>
         <div class="ms-score">
