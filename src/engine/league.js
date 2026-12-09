@@ -213,13 +213,49 @@ async function playTitleDecider(db, seasonYear, homeClubId, awayClubId) {
   return { homeClubId, awayClubId, homeGoals: result.homeGoals, awayGoals: result.awayGoals, winnerClubId, decidedByPenalties };
 }
 
+// Definicion a ida y vuelta cuando quedan exactamente 2 clubes empatados en
+// la punta (el caso normal): localia invertida en la vuelta, gana el
+// marcador global y si sigue empatado se define por penales, igual criterio
+// que las llaves ida/vuelta de copa-liga.js y conmebol.js.
+async function playTitleDeciderTwoLegged(db, seasonYear, clubA, clubB) {
+  const leg1 = await playTitleDecider(db, seasonYear, clubA.club_id, clubB.club_id);
+  const leg2 = await playTitleDecider(db, seasonYear, clubB.club_id, clubA.club_id);
+  const aggA = leg1.homeGoals + leg2.awayGoals;
+  const aggB = leg1.awayGoals + leg2.homeGoals;
+
+  let winnerClubId;
+  let decidedByPenalties = false;
+  if (aggA !== aggB) {
+    winnerClubId = aggA > aggB ? clubA.club_id : clubB.club_id;
+  } else {
+    decidedByPenalties = true;
+    winnerClubId = decidePenalties(50, 50) === 'home' ? clubA.club_id : clubB.club_id;
+  }
+
+  const winnerRow = winnerClubId === clubA.club_id ? clubA : clubB;
+  const matches = [{
+    home: clubA.name,
+    away: clubB.name,
+    twoLegged: true,
+    legs: [
+      { home: clubA.name, away: clubB.name, homeGoals: leg1.homeGoals, awayGoals: leg1.awayGoals },
+      { home: clubB.name, away: clubA.name, homeGoals: leg2.homeGoals, awayGoals: leg2.awayGoals },
+    ],
+    aggHome: aggA,
+    aggAway: aggB,
+    decidedByPenalties,
+    winner: winnerRow.name,
+  }];
+  return { winner: winnerRow, matches };
+}
+
 // Arma una llave de eliminacion directa entre los clubes empatados en puntos
-// en la punta de la tabla (lo normal es que sean 2, pero si llegan a ser mas
-// se emparejan de a pares por orden de la tabla - el que queda solo en una
-// ronda impar pasa directo a la siguiente, como un bye). Devuelve el ganador
-// final y el detalle de cada partido jugado, para mostrarlo en el resumen de
-// fin de temporada.
-async function resolveChampionTie(db, seasonYear, tiedRows) {
+// en la punta de la tabla cuando son mas de 2 (se emparejan de a pares por
+// orden de la tabla - el que queda solo en una ronda impar pasa directo a la
+// siguiente, como un bye). Cada cruce se resuelve a partido unico. Devuelve
+// el ganador final y el detalle de cada partido jugado, para mostrarlo en el
+// resumen de fin de temporada.
+async function resolveChampionTieBracket(db, seasonYear, tiedRows) {
   let round = tiedRows;
   const matches = [];
   while (round.length > 1) {
@@ -246,6 +282,15 @@ async function resolveChampionTie(db, seasonYear, tiedRows) {
     round = next;
   }
   return { winner: round[0], matches };
+}
+
+// Punto de entrada: a 2 clubes empatados se define a ida y vuelta, a 3 o mas
+// se arma la llave de partido unico (ver resolveChampionTieBracket).
+async function resolveChampionTie(db, seasonYear, tiedRows) {
+  if (tiedRows.length === 2) {
+    return playTitleDeciderTwoLegged(db, seasonYear, tiedRows[0], tiedRows[1]);
+  }
+  return resolveChampionTieBracket(db, seasonYear, tiedRows);
 }
 
 // Aplica ascenso/descenso real: ultimos 2 de Primera A bajan, primeros 2 de

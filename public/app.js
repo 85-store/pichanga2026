@@ -1690,9 +1690,18 @@ function renderSeasonSummary(result) {
   ].filter(Boolean).join('');
 
   const playoff = league.championPlayoff;
+  const playoffMatchHtml = (m) => {
+    if (m.twoLegged) {
+      return `${escapeHtml(m.home)} ${m.legs[0].homeGoals}-${m.legs[0].awayGoals} / ${m.legs[1].homeGoals}-${m.legs[1].awayGoals} ${escapeHtml(m.away)} (global ${m.aggHome}-${m.aggAway}${m.decidedByPenalties ? ', penales' : ''})`;
+    }
+    return `${escapeHtml(m.home)} ${m.homeGoals}-${m.awayGoals} ${escapeHtml(m.away)}${m.decidedByPenalties ? ' (penales)' : ''}`;
+  };
+  const playoffVenueNote = playoff && playoff.matches.some((m) => m.twoLegged)
+    ? 'ida y vuelta'
+    : 'en el Estadio Nacional, sede neutral';
   const playoffHtml = playoff
-    ? `<li>⚖️ Definición por el 1° puesto en el Estadio Nacional (sede neutral, empate en puntos entre ${playoff.tiedClubs.map(escapeHtml).join(', ')}): ${playoff.matches
-        .map((m) => `${escapeHtml(m.home)} ${m.homeGoals}-${m.awayGoals} ${escapeHtml(m.away)}${m.decidedByPenalties ? ' (penales)' : ''}`)
+    ? `<li>⚖️ Definición por el 1° puesto ${playoffVenueNote} (empate en puntos entre ${playoff.tiedClubs.map(escapeHtml).join(', ')}): ${playoff.matches
+        .map(playoffMatchHtml)
         .join(' · ')} — campeón: ${escapeHtml(league.champion)}</li>`
     : '';
 
