@@ -37,7 +37,13 @@ const STADIUM_BY_CLUB_NAME = {
   Huachipato: 'stadiums/cap-talcahuano.jpg',
 };
 
-function stadiumImageFor(homeClub) {
+// Final de Copa Chile, Copa de la Liga y Supercopa: se juegan en sede
+// neutral (ver isNeutralVenue en live-match.js) en vez del estadio de
+// cualquiera de los dos finalistas.
+const NEUTRAL_FINAL_STADIUM = 'stadiums/el-teniente.jpg';
+
+function stadiumImageFor(homeClub, view) {
+  if (view && view.neutralVenue) return NEUTRAL_FINAL_STADIUM;
   if (!homeClub) return null;
   return STADIUM_BY_CLUB_NAME[homeClub.name] || null;
 }
@@ -412,6 +418,7 @@ function renderMatchShell() {
   matchRoot.innerHTML = `
   <div class="match-overlay-backdrop">
     <div class="match-overlay">
+      ${mx.view.neutralVenue ? '<div class="neutral-venue-banner">🏟️ Estadio El Teniente — sede neutral</div>' : ''}
       <div class="match-scoreboard">
         <div class="ms-team">${crest(home.crestUrl, 36)}<span>${escHtml(home.shortName || home.name)}</span></div>
         <div class="ms-score">
@@ -425,8 +432,8 @@ function renderMatchShell() {
       <div class="match-body">
         <div class="pitch-col">
           <div class="pitch-wrap">
-            ${pitchBackgroundMarkup(stadiumImageFor(home))}
-            <div class="pitch-field" style="left:${fieldInsetFor(stadiumImageFor(home)).left}%;top:${fieldInsetFor(stadiumImageFor(home)).top}%;width:${fieldInsetFor(stadiumImageFor(home)).width}%;height:${fieldInsetFor(stadiumImageFor(home)).height}%">
+            ${pitchBackgroundMarkup(stadiumImageFor(home, mx.view))}
+            <div class="pitch-field" style="left:${fieldInsetFor(stadiumImageFor(home, mx.view)).left}%;top:${fieldInsetFor(stadiumImageFor(home, mx.view)).top}%;width:${fieldInsetFor(stadiumImageFor(home, mx.view)).width}%;height:${fieldInsetFor(stadiumImageFor(home, mx.view)).height}%">
               ${pitchFieldLinesMarkup()}
               <div class="pitch-tokens" id="pitch-tokens"></div>
             </div>

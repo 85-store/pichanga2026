@@ -271,6 +271,19 @@ function publicTicker(session) {
   });
 }
 
+// Finales que, en la realidad chilena, se juegan en sede neutral en vez del
+// estadio del local designado para el cruce: la final de Copa Chile, la final
+// de Copa de la Liga y la final de la Supercopa (sus semifinales no). El
+// partido de definicion del campeonato de Liga tambien es a sede neutral,
+// pero nunca se juega en vivo (ver playTitleDecider en league.js), asi que no
+// necesita pasar por aqui.
+function isNeutralVenue(session) {
+  if (session.kind === 'copa') return session.roundName === 'Final';
+  if (session.kind === 'copa-liga') return session.clStage === 'final';
+  if (session.kind === 'supercopa') return session.scStage === 'final';
+  return false;
+}
+
 function publicView(session) {
   return {
     kind: session.kind,
@@ -290,6 +303,7 @@ function publicView(session) {
     shootout: publicShootout(session),
     inspiredUsed: !!session.inspiredUsed,
     ticker: publicTicker(session),
+    neutralVenue: isNeutralVenue(session),
   };
 }
 

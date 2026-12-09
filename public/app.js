@@ -1691,7 +1691,7 @@ function renderSeasonSummary(result) {
 
   const playoff = league.championPlayoff;
   const playoffHtml = playoff
-    ? `<li>⚖️ Definición por el 1° puesto (empate en puntos entre ${playoff.tiedClubs.map(escapeHtml).join(', ')}): ${playoff.matches
+    ? `<li>⚖️ Definición por el 1° puesto en el Estadio El Teniente (sede neutral, empate en puntos entre ${playoff.tiedClubs.map(escapeHtml).join(', ')}): ${playoff.matches
         .map((m) => `${escapeHtml(m.home)} ${m.homeGoals}-${m.awayGoals} ${escapeHtml(m.away)}${m.decidedByPenalties ? ' (penales)' : ''}`)
         .join(' · ')} — campeón: ${escapeHtml(league.champion)}</li>`
     : '';
