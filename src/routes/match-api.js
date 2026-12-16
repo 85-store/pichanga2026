@@ -17,6 +17,29 @@ async function simulateRestOfRound(db, kind, id, seasonYear, managedClubId, uid,
   if (kind === 'league') {
     const fixture = await db.prepare('SELECT * FROM fixtures WHERE id = ?').get(id);
     if (!fixture) return;
+
+    // Red de seguridad: esta misma funcion corre en segundo plano con solo un
+    // console.error si falla (ver el .catch en el caller, mas abajo en este
+    // archivo) y nada la reintenta sola. Si alguna vez se corta a mitad de
+    // camino, los partidos de otros clubes de esa jornada quedaban sin jugar
+    // para siempre, mientras el usuario seguia jugando jornadas siguientes
+    // (assertPlaysInOrder solo mira los partidos pendientes DEL USUARIO, no si
+    // el resto de la liga ya termino la jornada anterior) - el motivo real de
+    // que la tabla mostrara partidos jugados desparejos entre clubes. Por eso,
+    // ademas de la jornada de este fixture, se adelantan tambien jornadas
+    // anteriores de la misma division que hayan quedado con partidos
+    // pendientes de otros clubes.
+    const staleClubId = managedClubId != null ? managedClubId : -1;
+    const stale = await db
+      .prepare(
+        `SELECT * FROM fixtures WHERE season_year = ? AND division = ? AND jornada < ? AND played = 0
+         AND home_club_id != ? AND away_club_id != ?`
+      )
+      .all(fixture.season_year, fixture.division, fixture.jornada, staleClubId, staleClubId);
+    for (const f of stale) {
+      await playMatch(db, seasonYear, f.id, f.home_club_id, f.away_club_id);
+    }
+
     const siblings = await db
       .prepare(
         `SELECT * FROM fixtures WHERE season_year = ? AND division = ? AND jornada = ? AND played = 0 AND id != ?`
