@@ -1071,7 +1071,6 @@ button.sim-btn.danger { background: var(--danger); color: #fff; }
 .board-tok[draggable="true"] { cursor: grab; }
 
 /* ---- Panel de MEDIOS (Borghi / Tezanos) ---- */
-.medios-tnt-logo { height: 40px; object-fit: contain; margin-left: auto; }
 .medios-disclaimer {
   font-size: 11.5px; color: var(--text-dim); line-height: 1.5;
   background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
@@ -1091,27 +1090,16 @@ button.sim-btn.danger { background: var(--danger); color: #fff; }
 }
 .medios-headline { font-family: var(--font-display); font-size: 15px; font-weight: 700; }
 
-.medios-debate {
-  display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: start;
+.medios-analysis {
+  display: flex; gap: 10px; background: var(--panel-2); border: 1px solid var(--border);
+  border-radius: 10px; padding: 12px;
 }
-.medios-vs {
-  align-self: center; font-family: var(--font-display); font-weight: 700;
-  color: var(--text-dim); font-size: 13px;
-}
-.medios-take { display: flex; gap: 10px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
-.medios-take--tezanos { flex-direction: row-reverse; text-align: right; }
 .medios-photo {
   width: 52px; height: 52px; border-radius: 50%; object-fit: cover; flex-shrink: 0;
   border: 2px solid var(--border); background: var(--panel);
 }
 .medios-photo--missing { visibility: hidden; }
-.medios-take-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.medios-analysis-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .medios-take-name { font-weight: 700; font-size: 13px; }
 .medios-take-role { font-size: 10.5px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.04em; }
 .medios-take-text { margin: 4px 0 0; font-size: 12.5px; line-height: 1.5; }
-
-@media (max-width: 760px) {
-  .medios-debate { grid-template-columns: 1fr; }
-  .medios-vs { justify-self: center; }
-  .medios-take--tezanos { flex-direction: row; text-align: left; }
-}

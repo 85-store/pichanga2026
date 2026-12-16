@@ -1,10 +1,10 @@
-// MEDIOS: panel de analisis al estilo de los programas de television
-// deportiva chilenos, con dos comentaristas de personalidad fija que opinan
-// sobre los partidos, fichajes y decisiones del entrenador del club que
-// dirige el usuario. Todo el texto es generado por plantillas de la propia
-// simulacion (nunca declaraciones reales) y siempre se marca como tal; no
-// hay ninguna frase real ni verificada de las personas reales en las que se
-// inspiran los personajes.
+// MEDIOS: panel de analisis futbolistico generado por una IA de analisis
+// propia de la simulacion (no dos panelistas humanos enfrentados en debate -
+// ver commit que reemplazo el formato "duelo" anterior). El texto se arma
+// combinando varios bloques de frases independientes (apertura + lectura
+// tactica + dato opcional del partido + cierre) para que no se repita
+// siempre la misma linea, y siempre se marca como ficticio: nunca hay una
+// declaracion real de nadie.
 const { chance, randInt } = require('./random');
 
 // require perezoso: board.js llega a este modulo de forma transitiva via
@@ -15,25 +15,18 @@ function boardModule() {
 }
 
 const PERSONAS = {
-  borghi: {
-    key: 'borghi',
-    name: 'Claudio Borghi',
-    photo: 'media/borghi.jpg',
-    role: 'Panelista',
-  },
-  tezanos: {
-    key: 'tezanos',
-    name: 'Manuel de Tezanos',
-    photo: 'media/tezanos.jpg',
-    role: 'Panelista',
+  analista: {
+    key: 'analista',
+    name: 'Unidad de Análisis Pichanga IA',
+    photo: 'media/analista.png',
+    role: 'Análisis automatizado',
   },
 };
 
-// Aviso obligatorio en cada comentario generado: estas opiniones son ficticias
-// de la simulacion, nunca declaraciones reales de las personas reales en las
-// que se inspiran los personajes del juego.
+// Aviso obligatorio en cada comentario generado: es un analisis automatico de
+// la simulacion, no una nota periodistica real.
 const DISCLAIMER =
-  'Opinión ficticia generada por la simulación de Pichanga 2026, no una declaración real.';
+  'Análisis generado automáticamente por la simulación de Pichanga 2026, no una nota periodística real.';
 
 function listPersonas() {
   return Object.values(PERSONAS);
@@ -45,108 +38,163 @@ function pick(arr) {
 
 const MENTALITY_LABEL = { defensivo: 'de atrás', equilibrado: 'equilibrado', ofensivo: 'arriesgado' };
 
-// --- Comentarios de partido ---------------------------------------------
-// Borghi: critico y exigente incluso en el triunfo. Tezanos: mas conciliador,
-// defiende el proceso y el esfuerzo del plantel - para que ambos puedan
-// discrepar sobre el mismo resultado.
-function borghiMatchLines(ctx) {
-  const { opponentName, forGoals, againstGoals, resultTag, isHome, mentalityLabel } = ctx;
-  if (resultTag === 'win') {
-    const big = forGoals - againstGoals >= 3;
-    return [
-      big
-        ? `Goleada ante ${opponentName}, pero ojo, no nos volvamos locos: con un planteo ${mentalityLabel} ante un rival así, exijo que esto se repita contra los de arriba.`
-        : `Ganaron ${forGoals}-${againstGoals} a ${opponentName}, se suman los tres puntos, pero me quedo con que faltó contundencia para un partido que debió ser más cómodo.`,
-      `El técnico puede estar conforme con el resultado, pero el funcionamiento todavía tiene lagunas que un rival más armado va a castigar.`,
-    ];
+// --- Analisis de partido --------------------------------------------------
+const MATCH_OPENERS = {
+  win: [
+    (c) => `Victoria ${c.forGoals}-${c.againstGoals} ${c.isHome ? 'como local' : 'de visita'} ante ${c.opponentName}.`,
+    (c) => `Triunfo por ${c.forGoals}-${c.againstGoals} frente a ${c.opponentName}.`,
+    (c) => `El equipo se quedó con los tres puntos: ${c.forGoals}-${c.againstGoals} a ${c.opponentName}.`,
+    (c) => `Buen resultado ${c.isHome ? 'en casa' : 'afuera'}, ${c.forGoals}-${c.againstGoals} sobre ${c.opponentName}.`,
+    (c) => `${c.forGoals}-${c.againstGoals} y tres puntos que quedan en casa tras superar a ${c.opponentName}.`,
+  ],
+  draw: [
+    (c) => `Empate ${c.forGoals}-${c.againstGoals} ${c.isHome ? 'en condición de local' : 'como visitante'} ante ${c.opponentName}.`,
+    (c) => `Reparto de puntos: ${c.forGoals}-${c.againstGoals} con ${c.opponentName}.`,
+    (c) => `El marcador no se movió del ${c.forGoals}-${c.againstGoals} frente a ${c.opponentName}.`,
+    (c) => `Un punto que deja sensaciones mixtas: ${c.forGoals}-${c.againstGoals} con ${c.opponentName}.`,
+  ],
+  loss: [
+    (c) => `Derrota ${c.forGoals}-${c.againstGoals} ante ${c.opponentName}.`,
+    (c) => `Tropiezo ${c.isHome ? 'en casa' : 'de visita'}: cayó ${c.forGoals}-${c.againstGoals} con ${c.opponentName}.`,
+    (c) => `No pudo ante ${c.opponentName} y se fue con una caída por ${c.forGoals}-${c.againstGoals}.`,
+    (c) => `Resultado adverso: ${c.forGoals}-${c.againstGoals} frente a ${c.opponentName}.`,
+  ],
+};
+
+const MATCH_TACTICAL_NOTES = {
+  win: [
+    (c) => `El planteo ${c.mentalityLabel} le funcionó bien al entrenador en este partido.`,
+    (c) => `Con una propuesta ${c.mentalityLabel}, el equipo dominó los tramos clave del partido.`,
+    (c) => `La lectura táctica ${c.mentalityLabel} del cuerpo técnico se tradujo en resultado.`,
+    (c) => `Aun con una idea ${c.mentalityLabel}, hubo pasajes donde el funcionamiento puede ajustarse.`,
+  ],
+  draw: [
+    (c) => `El planteo ${c.mentalityLabel} no alcanzó para quebrar a un rival que se replegó bien.`,
+    (c) => `Con una idea ${c.mentalityLabel}, el equipo generó, pero le faltó puntería para llevarse los tres puntos.`,
+    (c) => `Un partido parejo, en el que la propuesta ${c.mentalityLabel} no logró inclinar la balanza.`,
+  ],
+  loss: [
+    (c) => `El planteo ${c.mentalityLabel} quedó expuesto ante un rival más efectivo.`,
+    (c) => `Con una idea ${c.mentalityLabel}, el equipo sufrió para sostener el funcionamiento durante los 90 minutos.`,
+    (c) => `La propuesta ${c.mentalityLabel} no logró contener a ${c.opponentName} en los momentos decisivos.`,
+  ],
+};
+
+const MATCH_CLOSERS = {
+  win: [
+    () => `Un resultado que suma confianza de cara a lo que viene.`,
+    () => `Hay que ver si el equipo puede sostener este nivel contra rivales de más jerarquía.`,
+    () => `Un paso adelante en la temporada, aunque el margen de mejora sigue ahí.`,
+  ],
+  draw: [
+    () => `En una temporada larga, sumar de a uno también cuenta.`,
+    () => `Queda la sensación de que el partido daba para más.`,
+    () => `Ni para exigir demasiado ni para dramatizar: un resultado neutro.`,
+  ],
+  loss: [
+    () => `Un resultado que obliga a corregir antes del próximo compromiso.`,
+    () => `La presión sobre el cuerpo técnico puede subir si esto se repite.`,
+    () => `Hay que ver la reacción del plantel en el próximo partido.`,
+  ],
+};
+
+// Observaciones de dato puntual del partido (goleador propio, expulsión):
+// cada una se evalua segun el contexto disponible y solo entra al analisis si
+// aplica, para que el texto varíe ademas segun lo que realmente paso en la
+// cancha (no solo segun el resultado).
+function buildStatObservations(ctx) {
+  const obs = [];
+  if (ctx.ownScorers && ctx.ownScorers.length) {
+    const names = [...new Set(ctx.ownScorers)];
+    obs.push(
+      names.length === 1
+        ? `${names[0]} fue la figura ofensiva del partido.`
+        : `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]} se repartieron los goles.`
+    );
   }
-  if (resultTag === 'draw') {
-    return [
-      `Empate ${forGoals}-${againstGoals} ${isHome ? 'de local' : 'de visita'} ante ${opponentName}: un punto que sabe a poco si la idea es pelear arriba.`,
-      `Con un planteamiento ${mentalityLabel} no alcanza para doblegar a un rival directo. El entrenador tiene que repensar algo.`,
-    ];
+  if (ctx.ownRedCards && ctx.ownRedCards.length) {
+    obs.push(
+      `La expulsión de ${ctx.ownRedCards[0]} complicó el funcionamiento del equipo en cancha.`
+    );
   }
-  return [
-    `Derrota ${forGoals}-${againstGoals} ante ${opponentName}. Así, con ese funcionamiento, no se le puede exigir nada más al plantel.`,
-    `El planteo ${mentalityLabel} quedó expuesto. Si esto se repite, el banco empieza a tambalear.`,
-  ];
+  if (ctx.margin >= 3 && ctx.resultTag === 'win') {
+    obs.push(`La diferencia en el marcador habla de una superioridad clara durante buena parte del partido.`);
+  }
+  if (ctx.margin >= 3 && ctx.resultTag === 'loss') {
+    obs.push(`La goleada en contra deja preguntas sobre el funcionamiento defensivo del equipo.`);
+  }
+  return obs;
 }
 
-function tezanosMatchLines(ctx) {
-  const { opponentName, forGoals, againstGoals, resultTag, isHome, mentalityLabel } = ctx;
-  if (resultTag === 'win') {
-    return [
-      `¡Buen triunfo ${forGoals}-${againstGoals} ante ${opponentName}! El equipo compitió bien y eso hay que destacarlo.`,
-      `El planteo ${mentalityLabel} le dio resultado al entrenador. Hay que dejarlo trabajar tranquilo, va por buen camino.`,
-    ];
-  }
-  if (resultTag === 'draw') {
-    return [
-      `Empate justo ${forGoals}-${againstGoals} ${isHome ? 'en casa' : 'afuera'} frente a ${opponentName}. Sumar de a uno también cuenta en una temporada larga.`,
-      `Vi un equipo ordenado con un planteo ${mentalityLabel}. No hay que dramatizar por un punto.`,
-    ];
-  }
-  return [
-    `Dolorosa derrota ${forGoals}-${againstGoals} con ${opponentName}, pero hay que tener paciencia con el proceso del entrenador.`,
-    `El plantel compitió, no le voy a bajar el pulgar al técnico por un resultado adverso.`,
-  ];
+function buildMatchAnalysis(ctx) {
+  const opener = pick(MATCH_OPENERS[ctx.resultTag])(ctx);
+  const tactical = pick(MATCH_TACTICAL_NOTES[ctx.resultTag])(ctx);
+  const closer = pick(MATCH_CLOSERS[ctx.resultTag])(ctx);
+  const statObs = buildStatObservations(ctx);
+  const parts = [opener, tactical];
+  if (statObs.length && chance(0.75)) parts.push(pick(statObs));
+  parts.push(closer);
+  return parts.join(' ');
 }
 
-// Genera y persiste el bloque de comentarios de un partido del club que
-// dirige el usuario (nunca para partidos entre rivales IA - solo es
-// relevante para el club gestionado).
-async function recordMatchComment(db, { seasonYear, clubName, opponentName, isHome, forGoals, againstGoals, mentality, matchLabel }) {
+// Genera y persiste el analisis de un partido del club que dirige el usuario
+// (nunca para partidos entre rivales IA - solo es relevante para el club
+// gestionado).
+async function recordMatchComment(db, { seasonYear, clubName, opponentName, isHome, forGoals, againstGoals, mentality, matchLabel, ownScorers, ownRedCards }) {
   const resultTag = forGoals > againstGoals ? 'win' : forGoals < againstGoals ? 'loss' : 'draw';
   const mentalityLabel = MENTALITY_LABEL[mentality] || 'equilibrado';
-  const ctx = { opponentName, forGoals, againstGoals, resultTag, isHome, mentalityLabel };
+  const margin = Math.abs(forGoals - againstGoals);
+  const ctx = { opponentName, forGoals, againstGoals, resultTag, isHome, mentalityLabel, margin, ownScorers, ownRedCards };
 
-  const borghiText = pick(borghiMatchLines(ctx));
-  const tezanosText = pick(tezanosMatchLines(ctx));
+  const analysisText = buildMatchAnalysis(ctx);
   const headline = `${clubName} ${forGoals}-${againstGoals} ${opponentName}${matchLabel ? ` · ${matchLabel}` : ''}`;
 
-  await insertComment(db, { seasonYear, kind: 'partido', headline, borghiText, tezanosText });
+  await insertComment(db, { seasonYear, kind: 'partido', headline, analysisText });
 }
 
-// --- Comentarios de fichaje ----------------------------------------------
-function borghiSigningLines(ctx) {
-  const { playerName, position, fee } = ctx;
-  return [
-    `¿${playerName} por ${fee}? Vamos a ver si rinde, porque en el papel los números no siempre se traducen en la cancha.`,
-    `Un ${position?.toLowerCase() || 'jugador'} más para el plantel. El mercado está para reforzar donde realmente duele, espero que no sea un gasto más.`,
-  ];
-}
+// --- Analisis de fichaje ---------------------------------------------------
+const SIGNING_LINES = [
+  (c) => `${c.clubName} suma a ${c.playerName}${c.position ? ` para reforzar ${c.position.toLowerCase()}` : ''} por ${c.fee}.`,
+  (c) => `Movimiento de mercado: llega ${c.playerName} a ${c.clubName} por ${c.fee}.`,
+  (c) => `Incorporación confirmada: ${c.playerName} refuerza el plantel de ${c.clubName} por ${c.fee}.`,
+];
+const SIGNING_VERDICTS = [
+  () => `Habrá que ver cómo se adapta al funcionamiento del equipo.`,
+  () => `Un movimiento que le da más variantes al entrenador de cara a la temporada.`,
+  () => `El dato del valor de la operación sugiere una apuesta importante de la dirigencia.`,
+  () => `Queda por ver si la competencia interna que genera termina rindiendo en la cancha.`,
+];
 
-function tezanosSigningLines(ctx) {
-  const { playerName, position, fee } = ctx;
-  return [
-    `Lindo fichaje, ${playerName} le da variantes al entrenador en ${position ? position.toLowerCase() : 'el plantel'}. Buena jugada de la dirigencia por ${fee}.`,
-    `Hay que darle la bienvenida a ${playerName}, siempre suma competencia interna y eso le hace bien al grupo.`,
-  ];
+function buildSigningAnalysis(ctx) {
+  return `${pick(SIGNING_LINES)(ctx)} ${pick(SIGNING_VERDICTS)(ctx)}`;
 }
 
 async function recordSigningComment(db, { seasonYear, clubName, playerName, position, fee }) {
-  const ctx = { playerName, position, fee: fee || 'un monto reservado' };
-  const borghiText = pick(borghiSigningLines(ctx));
-  const tezanosText = pick(tezanosSigningLines(ctx));
+  const ctx = { clubName, playerName, position, fee: fee || 'un monto reservado' };
+  const analysisText = buildSigningAnalysis(ctx);
   const headline = `${clubName} ficha a ${playerName}`;
-  await insertComment(db, { seasonYear, kind: 'fichaje', headline, borghiText, tezanosText });
+  await insertComment(db, { seasonYear, kind: 'fichaje', headline, analysisText });
 }
 
-async function insertComment(db, { seasonYear, kind, headline, borghiText, tezanosText }) {
+// Reutiliza las columnas borghi_text/tezanos_text de cuando el panel era un
+// debate a dos voces (ver schema.sql): el analisis unico de la IA va en
+// borghi_text y tezanos_text queda vacio, para no tener que migrar guardados
+// viejos solo por un cambio de formato de presentacion.
+async function insertComment(db, { seasonYear, kind, headline, analysisText }) {
   await db.prepare(
     `INSERT INTO media_comments (season_year, kind, headline, borghi_text, tezanos_text, created_at)
      VALUES (?, ?, ?, ?, ?, datetime('now'))`
-  ).run(seasonYear, kind, headline, borghiText, tezanosText);
+  ).run(seasonYear, kind, headline, analysisText, '');
 }
 
-// Partido terminado: solo genera comentario si el club gestionado jugo este
+// Partido terminado: solo genera analisis si el club gestionado jugo este
 // partido (aislado - nunca debe poder romper el registro de un partido).
 async function onMatchFinishedMedia(db, seasonYear, homeClubId, awayClubId, result, matchLabel, career) {
   career = career !== undefined ? career : await boardModule().getCareer(db);
   if (!career || career.status !== 'activo' || !career.club_id) return;
   if (career.club_id !== homeClubId && career.club_id !== awayClubId) return;
-  // Las opiniones no se generan en cada partido: solo a veces, como pasaria
-  // en un programa real que no cubre absolutamente todos los partidos.
+  // El analisis no se genera en cada partido: solo a veces, como pasaria en
+  // un programa real que no cubre absolutamente todos los partidos.
   if (!chance(0.65)) return;
 
   const isHome = career.club_id === homeClubId;
@@ -159,6 +207,11 @@ async function onMatchFinishedMedia(db, seasonYear, homeClubId, awayClubId, resu
   const opponentName = (opponentRow || {}).name || 'el rival';
   const tactics = await db.prepare('SELECT pref_mentality FROM clubs WHERE id = ?').get(career.club_id);
 
+  const ownScorers = ((isHome ? result.events.homeScorers : result.events.awayScorers) || []).map((s) => s.scorer.full_name);
+  const ownRedCards = (result.events.cards || [])
+    .filter((c) => c.type === 'roja' && c.player.club_id === career.club_id)
+    .map((c) => c.player.full_name);
+
   try {
     await recordMatchComment(db, {
       seasonYear,
@@ -169,6 +222,8 @@ async function onMatchFinishedMedia(db, seasonYear, homeClubId, awayClubId, resu
       againstGoals,
       mentality: tactics ? tactics.pref_mentality : null,
       matchLabel,
+      ownScorers,
+      ownRedCards,
     });
   } catch (err) {
     console.error('media onMatchFinishedMedia failed:', err);
@@ -202,7 +257,15 @@ async function onSigningCompletedMedia(db, seasonYear, clubId, playerId) {
 
 async function getComments(db, limit) {
   const rows = await db.prepare('SELECT * FROM media_comments ORDER BY id DESC LIMIT ?').all(limit || 30);
-  return rows.map((row) => ({ ...row, disclaimer: DISCLAIMER }));
+  return rows.map((row) => ({
+    id: row.id,
+    season_year: row.season_year,
+    kind: row.kind,
+    headline: row.headline,
+    analysis_text: row.borghi_text,
+    created_at: row.created_at,
+    disclaimer: DISCLAIMER,
+  }));
 }
 
 module.exports = {

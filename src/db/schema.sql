@@ -291,9 +291,12 @@ CREATE TABLE IF NOT EXISTS friendly_matches (
 );
 CREATE INDEX IF NOT EXISTS idx_friendly_matches_pending ON friendly_matches(season_year, played);
 
--- Panel de MEDIOS: opiniones ficticias generadas por la simulacion sobre los
--- partidos y fichajes del club que dirige el usuario (nunca declaraciones
--- reales de las personas en las que se inspiran los personajes).
+-- Panel de MEDIOS: analisis ficticio generado por una IA propia de la
+-- simulacion sobre los partidos y fichajes del club que dirige el usuario
+-- (nunca una nota periodistica real). borghi_text/tezanos_text son nombres
+-- heredados de cuando el panel era un debate a dos voces: el texto del
+-- analisis unico va en borghi_text y tezanos_text queda vacio (ver media.js),
+-- para no migrar guardados viejos solo por un cambio de presentacion.
 CREATE TABLE IF NOT EXISTS media_comments (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   season_year INTEGER NOT NULL,
