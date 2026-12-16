@@ -1380,6 +1380,7 @@ compLinks.forEach((el) => {
     else if (view === 'international') renderInternationalView();
     else if (view === 'market') renderMarketView();
     else if (view === 'medios') renderMediosView();
+    else if (view === 'leyenda') renderLeyendaView();
     else if (view === 'historial') renderHistorialView();
   });
 });

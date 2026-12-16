@@ -34,6 +34,7 @@ const { getNextManagedMatch, getUpcomingCalendar } = require('../engine/next-mat
 const { getMatchHistory } = require('../engine/match-history');
 const { getPendingEvents, getEventHistory, resolveEvent, resolveEventWithText, isRivalryPair } = require('../engine/career-events');
 const { onSigningCompletedMedia, getComments, listPersonas } = require('../engine/media');
+const { getLegend, startLegend, simulateLegendSeason, respondToLegendOffer } = require('../engine/player-legend');
 const {
   getMarketStatus,
   getFreeAgents,
@@ -509,6 +510,40 @@ function buildApiRouter() {
       res.json({ personas: listPersonas(), comments: await getComments(db, Number(req.query.limit) || 30) });
     } catch (err) {
       res.status(500).json({ error: err.message });
+    }
+  });
+
+  router.get('/legend', async (req, res) => {
+    try {
+      res.json(await getLegend(req.db));
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  router.post('/legend/start', async (req, res) => {
+    try {
+      const { fullName, position, clubId } = req.body || {};
+      res.json(await startLegend(req.db, { fullName, position, clubId: Number(clubId) }));
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  router.post('/legend/simulate-season', async (req, res) => {
+    try {
+      res.json(await simulateLegendSeason(req.db));
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  router.post('/legend/offer/respond', async (req, res) => {
+    try {
+      const { accept } = req.body || {};
+      res.json(await respondToLegendOffer(req.db, !!accept));
+    } catch (err) {
+      res.status(400).json({ error: err.message });
     }
   });
 

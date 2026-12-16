@@ -309,6 +309,50 @@ CREATE TABLE IF NOT EXISTS media_comments (
 
 CREATE INDEX IF NOT EXISTS idx_media_comments_season ON media_comments(season_year, id DESC);
 
+-- Modo LEYENDA: carrera de un jugador (no de un DT), separada de la carrera
+-- del entrenador en la tabla `career`. Temporadas rapidas por decision (sin
+-- simular partido a partido), con progresion de nivel, ofertas de otros
+-- clubes y retiro por edad. Singleton (una sola carrera de jugador por
+-- partida), mismo patron que `career`.
+CREATE TABLE IF NOT EXISTS player_legend (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  status TEXT NOT NULL DEFAULT 'inactivo' CHECK (status IN ('inactivo', 'activo', 'retirado')),
+  full_name TEXT,
+  position TEXT CHECK (position IN ('Portero', 'Defensa', 'Mediocampista', 'Delantero')),
+  club_id INTEGER REFERENCES clubs(id),
+  age INTEGER NOT NULL DEFAULT 17,
+  season_number INTEGER NOT NULL DEFAULT 0,
+  overall INTEGER NOT NULL DEFAULT 55,
+  potential INTEGER NOT NULL DEFAULT 70,
+  reputation INTEGER NOT NULL DEFAULT 15,  -- 0-100, sube con buenas temporadas, atrae ofertas de clubes mas grandes
+  career_goals INTEGER NOT NULL DEFAULT 0,
+  career_assists INTEGER NOT NULL DEFAULT 0,
+  career_apps INTEGER NOT NULL DEFAULT 0,
+  titles_count INTEGER NOT NULL DEFAULT 0,
+  pending_offer_club_id INTEGER REFERENCES clubs(id),  -- oferta de otro club esperando respuesta, si hay una
+  retired_season INTEGER,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Resumen de cada temporada jugada en modo Leyenda, para mostrar el
+-- historial de la carrera (lo mas parecido al "resumen" que pide el modo:
+-- estadisticas, titulos y ofertas, sin tener que rejugar nada).
+CREATE TABLE IF NOT EXISTS player_legend_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  season_number INTEGER NOT NULL,
+  club_name TEXT NOT NULL,
+  age INTEGER NOT NULL,
+  apps INTEGER NOT NULL DEFAULT 0,
+  goals INTEGER NOT NULL DEFAULT 0,
+  assists INTEGER NOT NULL DEFAULT 0,
+  overall_after INTEGER NOT NULL,
+  title_won TEXT,
+  summary TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_player_legend_log_season ON player_legend_log(season_number DESC, id DESC);
+
 -- Copa de la Liga: 4 grupos de 4 equipos de Primera A, luego semifinales ida
 -- y vuelta entre los campeones de grupo y una final a partido unico en sede
 -- neutral. Da el cupo Chile 3 de Copa Libertadores (fase previa).

@@ -1103,3 +1103,37 @@ button.sim-btn.danger { background: var(--danger); color: #fff; }
 .medios-take-name { font-weight: 700; font-size: 13px; }
 .medios-take-role { font-size: 10.5px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.04em; }
 .medios-take-text { margin: 4px 0 0; font-size: 12.5px; line-height: 1.5; }
+
+.leyenda-card {
+  background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+  padding: 16px 18px; max-width: 820px; margin-bottom: 16px; display: flex; flex-direction: column; gap: 12px;
+}
+.leyenda-card h2, .leyenda-card h3 { margin: 0; font-family: var(--font-display); }
+.leyenda-form { display: flex; flex-direction: column; gap: 10px; max-width: 380px; }
+.leyenda-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--text-dim); }
+.leyenda-form input, .leyenda-form select {
+  background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+  border-radius: 8px; padding: 8px 10px; font-size: 13px;
+}
+.leyenda-stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.leyenda-stat {
+  background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
+  padding: 8px 10px; display: flex; flex-direction: column; gap: 2px;
+}
+.leyenda-stat-label { font-size: 10.5px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.04em; }
+.leyenda-stat-value { font-size: 16px; font-weight: 700; }
+.leyenda-offer {
+  background: var(--panel-2); border: 1px solid var(--accent); border-radius: 10px; padding: 12px;
+}
+.leyenda-offer-actions { display: flex; gap: 8px; margin-top: 8px; }
+.leyenda-retired-note { font-size: 12.5px; color: var(--text-dim); }
+.leyenda-log-item {
+  border-top: 1px solid var(--border); padding-top: 10px; margin-top: 10px;
+}
+.leyenda-log-item:first-of-type { border-top: none; padding-top: 0; margin-top: 0; }
+.leyenda-log-header { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--text-dim); }
+.leyenda-title-badge {
+  font-size: 11px; font-weight: 700; background: var(--panel-2); color: var(--accent);
+  border: 1px solid var(--border); border-radius: 20px; padding: 2px 8px;
+}
+.leyenda-log-summary { margin: 4px 0 0; font-size: 13px; line-height: 1.5; }
