@@ -543,6 +543,21 @@ function effectiveStrength(side) {
   return sum / onField.length;
 }
 
+// "Idea de partido": un equipo que ya va ganando comodo deja de arriesgar
+// (se cierra atras, no sigue presionando buscando mas goles), y eso se nota
+// mas mientras mas avanza el segundo tiempo. No depende de mentalidad ni de
+// quien controla el lado (IA o usuario): es el mismo sentido comun que
+// cualquier plantel real tiene cuando esta goleando, y frena por su cuenta
+// las goleadas de 6-8 sin tener que capar a mano el shotChance/goalProb.
+function gameManagementMod(side, opp, minute) {
+  const diff = side.goals - opp.goals;
+  if (diff <= 1) return { attack: 0, defense: 0 };
+  const margin = Math.min(diff, 5) - 1; // recien se nota desde 2 goles de ventaja
+  const timeFactor = Math.max(0, Math.min(1, (minute - 45) / 45)); // 0 al entretiempo, 1 al final
+  const intensity = margin * (0.4 + timeFactor * 0.6);
+  return { attack: -0.05 * intensity, defense: 0.09 * intensity };
+}
+
 // Perfil de ataque/defensa de un lado para el minuto actual: calidad real del
 // 11 en cancha (con el cansancio acumulado restando), ajustada por la ventaja
 // numerica de su formacion frente a la rival, su mentalidad/estilo/presion, y
@@ -562,9 +577,10 @@ function sideProfile(session, sideKey) {
   const staticMod = side.staticIdentityMod || { attack: 0, defense: 0 };
   const goalDiff = side.goals - opp.goals;
   const clutchMod = identityClutchMod(side.identity, session.minute, goalDiff);
+  const manageMod = gameManagementMod(side, opp, session.minute);
   return {
-    attack: base.attack * (1 + matchup.attackMod + mentAtk + styleAtk + staticMod.attack + clutchMod.attack) * form,
-    defense: base.defense * (1 + matchup.defenseMod + mentDef + pressDef + staticMod.defense + clutchMod.defense) * form,
+    attack: base.attack * (1 + matchup.attackMod + mentAtk + styleAtk + staticMod.attack + clutchMod.attack + manageMod.attack) * form,
+    defense: base.defense * (1 + matchup.defenseMod + mentDef + pressDef + staticMod.defense + clutchMod.defense + manageMod.defense) * form,
   };
 }
 
