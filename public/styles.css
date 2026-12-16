@@ -104,29 +104,47 @@ button.advance-btn:disabled { opacity: 0.6; cursor: wait; }
 }
 .season-box button.sfx-toggle-btn:hover { color: var(--accent); border-color: var(--accent); }
 
-.comp-nav { display: flex; flex-direction: column; gap: 2px; }
+/* Menu tipo "gestion de carrera" (ver referencia de interfaz): lista plana
+   de filas edge-to-edge, sin tarjetas ni separacion entre items, con la fila
+   activa marcada por una franja solida y una flecha a la derecha en vez de
+   un borde o fondo sutil. */
+.comp-nav { display: flex; flex-direction: column; gap: 0; margin: 4px -14px 0; }
 .comp-link {
   position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
   text-align: left;
   background: transparent;
   border: none;
-  border-left: 3px solid transparent;
+  border-left: 4px solid transparent;
   color: var(--text-dim);
-  padding: 10px 10px 10px 12px;
-  border-radius: 0 3px 3px 0;
-  font-size: 12.5px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
+  padding: 12px 20px 12px 16px;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
   cursor: pointer;
-  transition: background 0.12s, color 0.12s, border-color 0.12s;
+  transition: background 0.12s, color 0.12s;
 }
-.comp-link:hover { background: rgba(255, 255, 255, 0.04); color: var(--text); }
+.comp-link:hover { background: rgba(255, 255, 255, 0.05); color: var(--text); }
 .comp-link.active {
-  background: linear-gradient(90deg, var(--accent-soft) 0%, rgba(240, 180, 41, 0.04) 85%);
+  background: var(--panel-3);
   border-left-color: var(--accent);
-  color: var(--accent);
+  color: #fff;
+  font-weight: 700;
 }
-.comp-link.active::after { content: '▸▸'; position: absolute; right: 10px; font-size: 9px; letter-spacing: -1px; }
+.comp-link.active::after {
+  content: '';
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 0;
+  height: 0;
+  border-top: 5px solid transparent;
+  border-bottom: 5px solid transparent;
+  border-left: 6px solid var(--accent);
+}
 
 /* ---- Sección "Partidos": pestañas Calendario/Liga/Copa Chile/Copa de la
    Liga/Supercopa, para jugar las 4 competiciones nacionales desde un solo
