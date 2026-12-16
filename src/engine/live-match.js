@@ -5,6 +5,7 @@
 const { chance, randInt, weightedPick } = require('./random');
 const { rollMatchInjury, getInjuryProgressStmts } = require('./injuries');
 const { recordMatchStats } = require('./finalize-match');
+const { onClasicoPreviewMedia } = require('./media');
 const { FORMATIONS } = require('./formations');
 const { isRivalryPair } = require('./career-events');
 const { advanceBracketIfRoundComplete } = require('./copa');
@@ -48,6 +49,11 @@ const INCIDENT_TYPES = [
   { key: 'hinchas', label: 'Enfrentamientos entre hinchas', weight: 2, maxSeverityGrave: true },
   { key: 'seguridad', label: 'Interrupción por problemas de seguridad', weight: 2, maxSeverityGrave: true },
   { key: 'invasion', label: 'Ingreso indebido de personas al terreno de juego', weight: 1, maxSeverityGrave: false },
+  // Pelea entre jugadores (no de la hinchada): nunca termina el partido, pero
+  // deja tarjeta amarilla para un jugador de cada lado (ver resolveIncident).
+  // Peso normal bajo (son los 22 en la cancha, no pasa a cada rato), pero en
+  // un clasico (ver maybeTriggerIncident) pesa bastante mas.
+  { key: 'pelea_jugadores', label: 'Pelea entre jugadores en la cancha', weight: 1, maxSeverityGrave: false },
 ];
 
 const HALFTIME_MESSAGES = ['motivador', 'exigente', 'tactico'];
@@ -406,6 +412,10 @@ async function startMatch(uid, db, kind, id, seasonYear, options) {
     roundName: kind === 'copa' ? row.round_name : null,
     cmStage: (kind === 'libertadores' || kind === 'sudamericana') ? row.stage : null,
     managedClubId: managedClubId != null ? managedClubId : null,
+    // Clasico real (ver RIVALRIES en career-events.js): sube faltas/tarjetas
+    // y la chance de un incidente de pelea entre jugadores (ver foulChance
+    // mas abajo y maybeTriggerIncident).
+    isClasico: isRivalryPair(homeClub.name, awayClub.name),
     minute: 0,
     half: 1,
     firstHalfTarget: null,
@@ -470,6 +480,11 @@ async function startMatch(uid, db, kind, id, seasonYear, options) {
 
   computePositions(session, null, 'armado');
   await saveSession(db, key, session);
+
+  if (session.isClasico) {
+    await onClasicoPreviewMedia(db, seasonYear, homeClub.id, awayClub.id, homeClub.name, awayClub.name);
+  }
+
   return { view: publicView(session), frames: [frameAt(session, 0, null, null, [])] };
 }
 
@@ -746,7 +761,10 @@ function simulateMinute(session) {
   }
 
   const pressing = session[defSide].tactics.pressing;
-  let foulChance = 0.09 + (PRESS_FOUL_BIAS[pressing] || 0);
+  // En un clasico el partido se juega mas arriba y mas duro: mas faltas y
+  // bastante mas chance de que una falta termine en tarjeta (amarilla o roja).
+  const clasicoBias = session.isClasico ? 1 : 0;
+  let foulChance = 0.09 + (PRESS_FOUL_BIAS[pressing] || 0) + clasicoBias * 0.04;
   if (chance(Math.max(0.02, foulChance))) {
     const fouler = weightedSide(session[defSide].lineup, { Defensa: 4, Mediocampista: 3, Delantero: 1 }, 0.8);
     if (fouler) {
@@ -765,9 +783,9 @@ function simulateMinute(session) {
         }
         const taker = weightedSide(session[possessionSide].lineup, { Delantero: 5, Mediocampista: 2 }, 0.5) || focusPlayer;
         resolvePenaltyKick(session, possessionSide, taker, minute, events);
-      } else if (chance(0.015)) {
+      } else if (chance(0.015 + clasicoBias * 0.015)) {
         sendOff(session, defSide, fouler, events, minute, true);
-      } else if (chance(0.16)) {
+      } else if (chance(0.16 + clasicoBias * 0.1)) {
         fouler.yellow += 1;
         if (fouler.yellow >= 2) {
           sendOff(session, defSide, fouler, events, minute, false);
@@ -965,24 +983,60 @@ function maybeTriggerIncident(session) {
   const prob = Math.min(0.0035, baseProb * tension);
   if (!chance(prob)) return null;
 
-  const incidentDef = weightedPick(INCIDENT_TYPES.map((t) => ({ value: t, weight: t.weight })));
+  // En un clasico la pelea entre jugadores pesa bastante mas que el resto de
+  // los incidentes (en vez de un peso parejo con tribunas/hinchas/etc.).
+  const incidentDef = weightedPick(
+    INCIDENT_TYPES.map((t) => ({
+      value: t,
+      weight: session.isClasico && t.key === 'pelea_jugadores' ? t.weight * 5 : t.weight,
+    }))
+  );
   const graveChance = incidentDef.maxSeverityGrave ? 0.12 * Math.min(1.6, tension) : 0.03;
   const severity = chance(graveChance) ? 'grave' : 'leve';
   const minutesLost = severity === 'grave' ? 0 : randInt(2, 5);
   session.incidentCooldownUntil = session.minute + 20;
   session.halfEventCount[session.half] = (session.halfEventCount[session.half] || 0) + 1;
 
+  let label = incidentDef.label;
+  let refereeNote =
+    severity === 'grave'
+      ? 'El árbitro consulta con seguridad y evalúa la suspensión definitiva del encuentro.'
+      : 'El árbitro detiene el juego mientras el personal de seguridad controla la situación.';
+
+  // La pelea entre jugadores nunca suspende el partido (no es un incidente de
+  // hinchada/seguridad), pero deja amonestado a un jugador de cada lado - y
+  // en un clasico muy picante puede ser hasta expulsion para quien empezo todo.
+  if (incidentDef.key === 'pelea_jugadores') {
+    const groupWeights = { Defensa: 4, Mediocampista: 3, Delantero: 2 };
+    const homePlayer = weightedSide(session.home.lineup, groupWeights, 0.8);
+    const awayPlayer = weightedSide(session.away.lineup, groupWeights, 0.8);
+    const warned = [];
+    if (homePlayer) {
+      session.stats.home.yellow += 1;
+      session.cards.push({ player: homePlayer, type: 'amarilla' });
+      warned.push(homePlayer.full_name);
+    }
+    if (awayPlayer) {
+      session.stats.away.yellow += 1;
+      session.cards.push({ player: awayPlayer, type: 'amarilla' });
+      warned.push(awayPlayer.full_name);
+    }
+    label = warned.length
+      ? `Se agarraron a golpes ${warned.join(' y ')}, y el resto de los jugadores se metió a separar.`
+      : incidentDef.label;
+    refereeNote = session.isClasico
+      ? 'El árbitro amonesta a los dos y advierte que el próximo que se vaya a las manos ve la roja directa.'
+      : 'El árbitro calma los ánimos y amonesta a los implicados.';
+  }
+
   return {
     type: 'incident',
     payload: {
       incidentType: incidentDef.key,
-      label: incidentDef.label,
+      label,
       severity,
       minutesLost,
-      refereeNote:
-        severity === 'grave'
-          ? 'El árbitro consulta con seguridad y evalúa la suspensión definitiva del encuentro.'
-          : 'El árbitro detiene el juego mientras el personal de seguridad controla la situación.',
+      refereeNote,
     },
   };
 }

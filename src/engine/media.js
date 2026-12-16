@@ -152,6 +152,61 @@ async function recordMatchComment(db, { seasonYear, clubName, opponentName, isHo
   await insertComment(db, { seasonYear, kind: 'partido', headline, analysisText });
 }
 
+// --- Previa de clasico ------------------------------------------------------
+// Declaraciones ficticias generadas por la IA de analisis antes de un clasico
+// (ver RIVALRIES en career-events.js) - no son citas reales de ningun
+// jugador ni dirigente, siempre atribuidas de forma generica (el entorno, el
+// plantel, la dirigencia) y cubiertas por el mismo DISCLAIMER del resto del
+// panel. Varian de partido a partido combinando bloques independientes para
+// que la previa de cada clasico no se sienta siempre igual.
+const CLASICO_HOME_LINES = [
+  (c) => `Desde ${c.homeName} no bajan el perfil: "Este es nuestro clásico y lo vamos a hacer respetar en la cancha", trascendió en la semana.`,
+  (c) => `En ${c.homeName} llegan con el ánimo arriba y prometen no dejar pasar ni una frente a ${c.awayName}.`,
+  (c) => `El clima en ${c.homeName} es de pura confianza: hablan de hacer sentir la localía ante ${c.awayName}.`,
+  (c) => `${c.homeName} llega picado al clásico: en la interna del plantel circularon frases calientes apuntando a ${c.awayName}.`,
+  (c) => `Desde ${c.homeName} avisan que van a salir con todo desde el arranque para no darle respiro a ${c.awayName}.`,
+];
+const CLASICO_AWAY_LINES = [
+  (c) => `Desde ${c.awayName} no se quedan atrás y responden que van a "callar bocas" en la cancha de ${c.homeName}.`,
+  (c) => `En ${c.awayName} restan importancia a las declaraciones rivales y avisan que el historial reciente los respalda.`,
+  (c) => `${c.awayName} contesta con la misma moneda: aseguran que van a imponer condiciones desde el primer minuto.`,
+  (c) => `Desde ${c.awayName} piden bajar la pelota al piso, aunque reconocen que el ambiente ya está caliente para el cruce.`,
+  (c) => `En ${c.awayName} se cansaron de las provocaciones y prometen responder únicamente con goles.`,
+];
+const CLASICO_CLOSERS = [
+  () => 'La previa ya está al rojo vivo y se espera un ambiente a pleno en las tribunas.',
+  () => 'Con las frases cruzadas de la semana, todo indica que el partido va a ser tan áspero como siempre.',
+  () => 'El historial de roces entre ambos hace temer un partido caliente, con el árbitro vigilando de cerca cada entrada fuerte.',
+  () => 'La previa promete, y ya se habla de un dispositivo de seguridad reforzado para el día del partido.',
+  () => 'Entre la gente ya no se habla de otra cosa: el clásico lo tiñe todo esta semana.',
+];
+
+function buildClasicoPreview(ctx) {
+  return `${pick(CLASICO_HOME_LINES)(ctx)} ${pick(CLASICO_AWAY_LINES)(ctx)} ${pick(CLASICO_CLOSERS)()}`;
+}
+
+async function recordClasicoPreview(db, { seasonYear, homeName, awayName }) {
+  const ctx = { homeName, awayName };
+  const analysisText = buildClasicoPreview(ctx);
+  const headline = `🔥 Previa del clásico: ${homeName} vs ${awayName}`;
+  await insertComment(db, { seasonYear, kind: 'partido', headline, analysisText });
+}
+
+// Se dispara una sola vez por partido, al arrancar un clasico que incluye al
+// club que dirige el usuario (ver startMatch en live-match.js). Aislado con
+// try/catch: un fallo generando la previa nunca debe impedir que el partido
+// arranque.
+async function onClasicoPreviewMedia(db, seasonYear, homeClubId, awayClubId, homeName, awayName, career) {
+  career = career !== undefined ? career : await boardModule().getCareer(db);
+  if (!career || career.status !== 'activo' || !career.club_id) return;
+  if (career.club_id !== homeClubId && career.club_id !== awayClubId) return;
+  try {
+    await recordClasicoPreview(db, { seasonYear, homeName, awayName });
+  } catch (err) {
+    console.error('media onClasicoPreviewMedia failed:', err);
+  }
+}
+
 // --- Analisis de fichaje ---------------------------------------------------
 const SIGNING_LINES = [
   (c) => `${c.clubName} suma a ${c.playerName}${c.position ? ` para reforzar ${c.position.toLowerCase()}` : ''} por ${c.fee}.`,
@@ -274,5 +329,6 @@ module.exports = {
   listPersonas,
   onMatchFinishedMedia,
   onSigningCompletedMedia,
+  onClasicoPreviewMedia,
   getComments,
 };
