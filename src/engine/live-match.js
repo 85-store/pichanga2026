@@ -33,9 +33,9 @@ const {
 
 const PRESS_FOUL_BIAS = { bajo: -0.03, medio: 0, alto: 0.05 };
 const PHASE_WEIGHTS = {
-  defensivo: { defensa: 0.45, armado: 0.4, ataque: 0.15 },
+  defensivo: { defensa: 0.55, armado: 0.35, ataque: 0.1 },
   equilibrado: { defensa: 0.25, armado: 0.4, ataque: 0.35 },
-  ofensivo: { defensa: 0.15, armado: 0.35, ataque: 0.5 },
+  ofensivo: { defensa: 0.08, armado: 0.32, ataque: 0.6 },
 };
 
 // Tipos de incidente dinamico (tribunas/hinchas/seguridad) que pueden pausar

@@ -34,8 +34,11 @@ async function saveClubTactics(db, clubId, tactics) {
 }
 
 const HOME_ADVANTAGE = 0.12; // ventaja de localia moderada (antes 0.18-0.22)
-const MENTALITY_ATTACK = { defensivo: -0.07, equilibrado: 0, ofensivo: 0.07 };
-const MENTALITY_DEFENSE = { defensivo: 0.07, equilibrado: 0, ofensivo: -0.07 };
+// Subido de +-0.07 a +-0.16: que tirar el equipo atras o adelante se note de
+// verdad en el partido (mas remates/goles propios al jugar ofensivo, pero
+// bastante mas expuesto atras; lo inverso al jugar defensivo).
+const MENTALITY_ATTACK = { defensivo: -0.16, equilibrado: 0, ofensivo: 0.16 };
+const MENTALITY_DEFENSE = { defensivo: 0.16, equilibrado: 0, ofensivo: -0.16 };
 const STYLE_ATTACK = { posesion: 0.02, directo: 0.04, contragolpe: 0.01 };
 const PRESSING_DEFENSE = { bajo: -0.03, medio: 0, alto: 0.03 };
 
