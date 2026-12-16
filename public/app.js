@@ -345,7 +345,8 @@ function renderCareerBox() {
   careerBox.innerHTML = `
     <div class="season-box career-box ${outOfJob ? 'fired' : ''}">
       <div class="label">Dirigiendo a</div>
-      <div class="career-club">${crestImg({ crest_url: career.club_crest }, 22)} ${escapeHtml(career.club_short_name || career.club_name)}</div>
+      <div class="career-club">${crestImg({ crest_url: career.club_crest }, 26)} ${escapeHtml(career.club_short_name || career.club_name)}</div>
+      ${career.manager_name ? `<div class="career-manager">${escapeHtml(career.manager_name)}</div>` : ''}
       ${
         fired
           ? `<div class="career-fired">Despedido · ${escapeHtml(career.fired_reason || '')}</div>`
