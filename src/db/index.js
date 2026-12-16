@@ -9,7 +9,7 @@ const SCHEMA_PATH = path.join(__dirname, 'schema.sql');
 // columna, una migracion de tabla, o se cambie BUDGET_TOPUP_VERSION) - es lo
 // que hace que ese guardado vuelva a pasar por toda la cadena de migracion
 // una vez mas. Si no se sube, un guardado que ya esta al dia se la salta.
-const SCHEMA_VERSION = 5;
+const SCHEMA_VERSION = 6;
 
 async function columnExists(db, table, column) {
   const rows = await db.prepare(`PRAGMA table_info(${table})`).all();
@@ -187,6 +187,13 @@ async function migrate(db) {
   await migrateCareerEventsKind(db);
   if (!(await columnExists(db, 'career_events', 'written_response'))) {
     await db.exec('ALTER TABLE career_events ADD COLUMN written_response TEXT');
+  }
+  // Datos extra (JSON) que algunos acontecimientos necesitan para resolverse
+  // (ej. la conferencia de prensa previa a un clasico guarda ahi los clubes y
+  // la temporada del partido, para poder armar la previa de Medios despues de
+  // que el usuario responda - ver buildConferenceEvent/resolveEvent).
+  if (!(await columnExists(db, 'career_events', 'context'))) {
+    await db.exec('ALTER TABLE career_events ADD COLUMN context TEXT');
   }
   await migrateCareerEventsKindPrensa(db);
   await migrateSentOffersCounterOffers(db);

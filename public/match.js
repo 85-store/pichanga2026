@@ -383,6 +383,7 @@ function showLineupPicker(kind, id, roster, saved) {
       mx.controlSide = determineControlSide(res.view);
       renderMatchShell();
       applyFrame(mx.frame);
+      if (window.checkCareerEvents) window.checkCareerEvents();
     } catch (e) {
       startBtn.disabled = false;
       startBtn.textContent = 'Iniciar partido';

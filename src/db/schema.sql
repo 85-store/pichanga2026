@@ -183,6 +183,7 @@ CREATE TABLE IF NOT EXISTS career_events (
   status TEXT NOT NULL DEFAULT 'pendiente' CHECK (status IN ('pendiente', 'resuelto')),
   chosen_option TEXT,
   written_response TEXT,       -- respuesta libre del usuario, si eligio escribir en vez de una opcion predeterminada
+  context TEXT,                -- JSON opcional con datos extra para resolver el evento (ver conferencia de clasico)
   result_text TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   resolved_at TEXT

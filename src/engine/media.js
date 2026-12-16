@@ -152,27 +152,29 @@ async function recordMatchComment(db, { seasonYear, clubName, opponentName, isHo
   await insertComment(db, { seasonYear, kind: 'partido', headline, analysisText });
 }
 
-// --- Previa de clasico ------------------------------------------------------
-// Declaraciones ficticias generadas por la IA de analisis antes de un clasico
-// (ver RIVALRIES en career-events.js) - no son citas reales de ningun
-// jugador ni dirigente, siempre atribuidas de forma generica (el entorno, el
-// plantel, la dirigencia) y cubiertas por el mismo DISCLAIMER del resto del
-// panel. Varian de partido a partido combinando bloques independientes para
-// que la previa de cada clasico no se sienta siempre igual.
-const CLASICO_HOME_LINES = [
-  (c) => `Desde ${c.homeName} no bajan el perfil: "Este es nuestro clásico y lo vamos a hacer respetar en la cancha", trascendió en la semana.`,
-  (c) => `En ${c.homeName} llegan con el ánimo arriba y prometen no dejar pasar ni una frente a ${c.awayName}.`,
-  (c) => `El clima en ${c.homeName} es de pura confianza: hablan de hacer sentir la localía ante ${c.awayName}.`,
-  (c) => `${c.homeName} llega picado al clásico: en la interna del plantel circularon frases calientes apuntando a ${c.awayName}.`,
-  (c) => `Desde ${c.homeName} avisan que van a salir con todo desde el arranque para no darle respiro a ${c.awayName}.`,
-];
-const CLASICO_AWAY_LINES = [
-  (c) => `Desde ${c.awayName} no se quedan atrás y responden que van a "callar bocas" en la cancha de ${c.homeName}.`,
-  (c) => `En ${c.awayName} restan importancia a las declaraciones rivales y avisan que el historial reciente los respalda.`,
-  (c) => `${c.awayName} contesta con la misma moneda: aseguran que van a imponer condiciones desde el primer minuto.`,
-  (c) => `Desde ${c.awayName} piden bajar la pelota al piso, aunque reconocen que el ambiente ya está caliente para el cruce.`,
-  (c) => `En ${c.awayName} se cansaron de las provocaciones y prometen responder únicamente con goles.`,
-];
+// --- Previa de clasico (conferencia en vivo) --------------------------------
+// A diferencia del resto del panel (siempre ficticio), la declaracion propia
+// aca es real: es justo lo que el usuario eligio o escribio en la conferencia
+// de prensa previa al clasico (ver buildConferenceEvent en career-events.js).
+// Lo unico generado por combinatoria es la respuesta del rival, que reacciona
+// al tono de esa declaracion para que se sienta que el cruce se fue calentando.
+const CLASICO_REACTION_LINES = {
+  provocadora: [
+    (c) => `En ${c.opponentName} no se quedaron callados tras la provocación: "Que hable en la cancha, nosotros no le tenemos miedo a nadie", respondieron desde el plantel.`,
+    (c) => `La frase cayó pésimo en ${c.opponentName}: prometen bajarle los humos a ${c.myName} con resultados, no con palabras.`,
+    (c) => `Desde ${c.opponentName} tomaron la provocación como un salvavidas para motivar al plantel toda la semana.`,
+  ],
+  confiada: [
+    (c) => `En ${c.opponentName} respondieron con la misma calma: confían en su historial reciente ante ${c.myName}.`,
+    (c) => `Desde ${c.opponentName} restaron dramatismo a la frase y avisaron que van a imponer condiciones desde el arranque.`,
+    (c) => `En ${c.opponentName} coincidieron en el tono: partido duro, pero sin cruzar la raya.`,
+  ],
+  humilde: [
+    (c) => `En ${c.opponentName} valoraron el respeto de la declaración, aunque igual avisan que van a salir con todo.`,
+    (c) => `Desde ${c.opponentName} agradecieron el tono bajo perfil, pero piden no confundir respeto con bajar los brazos.`,
+    (c) => `En ${c.opponentName} tomaron con tranquilidad la previa: el historial de roces ya genera suficiente tensión por sí solo.`,
+  ],
+};
 const CLASICO_CLOSERS = [
   () => 'La previa ya está al rojo vivo y se espera un ambiente a pleno en las tribunas.',
   () => 'Con las frases cruzadas de la semana, todo indica que el partido va a ser tan áspero como siempre.',
@@ -181,30 +183,20 @@ const CLASICO_CLOSERS = [
   () => 'Entre la gente ya no se habla de otra cosa: el clásico lo tiñe todo esta semana.',
 ];
 
-function buildClasicoPreview(ctx) {
-  return `${pick(CLASICO_HOME_LINES)(ctx)} ${pick(CLASICO_AWAY_LINES)(ctx)} ${pick(CLASICO_CLOSERS)()}`;
+function buildClasicoConferencePreview(ctx) {
+  const reactionPool = CLASICO_REACTION_LINES[ctx.tone] || CLASICO_REACTION_LINES.confiada;
+  const own = `Previo al clásico, ${ctx.myName} declaró: "${ctx.quote}"`;
+  return `${own} ${pick(reactionPool)(ctx)} ${pick(CLASICO_CLOSERS)()}`;
 }
 
-async function recordClasicoPreview(db, { seasonYear, homeName, awayName }) {
-  const ctx = { homeName, awayName };
-  const analysisText = buildClasicoPreview(ctx);
+// Se llama al resolver la conferencia de prensa previa (ver maybeRecordConference
+// Preview en career-events.js). Aislado con try/catch por ese mismo llamador:
+// un fallo generando la previa nunca debe impedir que se resuelva el evento.
+async function recordClasicoConferencePreview(db, { seasonYear, myName, opponentName, homeName, awayName, quote, tone }) {
+  const ctx = { myName, opponentName, quote, tone };
+  const analysisText = buildClasicoConferencePreview(ctx);
   const headline = `🔥 Previa del clásico: ${homeName} vs ${awayName}`;
   await insertComment(db, { seasonYear, kind: 'partido', headline, analysisText });
-}
-
-// Se dispara una sola vez por partido, al arrancar un clasico que incluye al
-// club que dirige el usuario (ver startMatch en live-match.js). Aislado con
-// try/catch: un fallo generando la previa nunca debe impedir que el partido
-// arranque.
-async function onClasicoPreviewMedia(db, seasonYear, homeClubId, awayClubId, homeName, awayName, career) {
-  career = career !== undefined ? career : await boardModule().getCareer(db);
-  if (!career || career.status !== 'activo' || !career.club_id) return;
-  if (career.club_id !== homeClubId && career.club_id !== awayClubId) return;
-  try {
-    await recordClasicoPreview(db, { seasonYear, homeName, awayName });
-  } catch (err) {
-    console.error('media onClasicoPreviewMedia failed:', err);
-  }
 }
 
 // --- Analisis de fichaje ---------------------------------------------------
@@ -329,6 +321,6 @@ module.exports = {
   listPersonas,
   onMatchFinishedMedia,
   onSigningCompletedMedia,
-  onClasicoPreviewMedia,
+  recordClasicoConferencePreview,
   getComments,
 };

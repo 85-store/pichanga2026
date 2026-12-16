@@ -5,9 +5,8 @@
 const { chance, randInt, weightedPick } = require('./random');
 const { rollMatchInjury, getInjuryProgressStmts } = require('./injuries');
 const { recordMatchStats } = require('./finalize-match');
-const { onClasicoPreviewMedia } = require('./media');
+const { buildConferenceEvent, insertEvent, isRivalryPair } = require('./career-events');
 const { FORMATIONS } = require('./formations');
-const { isRivalryPair } = require('./career-events');
 const { advanceBracketIfRoundComplete } = require('./copa');
 const { advanceBracketIfStageComplete } = require('./copa-liga');
 const { advanceBracketIfStageComplete: advanceConmebolBracketIfStageComplete } = require('./conmebol');
@@ -481,8 +480,31 @@ async function startMatch(uid, db, kind, id, seasonYear, options) {
   computePositions(session, null, 'armado');
   await saveSession(db, key, session);
 
-  if (session.isClasico) {
-    await onClasicoPreviewMedia(db, seasonYear, homeClub.id, awayClub.id, homeClub.name, awayClub.name);
+  // Conferencia de prensa EN VIVO previo al clasico: solo si el club que
+  // dirige el usuario juega este partido (ver buildConferenceEvent). Queda
+  // como acontecimiento pendiente (igual que reunion/exigencia/polemica) y el
+  // usuario responde apenas arranca el partido; su declaracion real termina
+  // usandose como previa en Medios (ver maybeRecordConferencePreview).
+  if (session.isClasico && (homeIsManaged || awayIsManaged)) {
+    const myClub = homeIsManaged ? homeClub : awayClub;
+    const opponentClub = homeIsManaged ? awayClub : homeClub;
+    try {
+      await insertEvent(
+        db,
+        buildConferenceEvent({
+          seasonYear,
+          matchCount: identityCareer ? identityCareer.matches_managed : 0,
+          myName: myClub.name,
+          opponentName: opponentClub.name,
+          homeClubId: homeClub.id,
+          awayClubId: awayClub.id,
+          homeName: homeClub.name,
+          awayName: awayClub.name,
+        })
+      );
+    } catch (err) {
+      console.error('live-match buildConferenceEvent failed:', err);
+    }
   }
 
   return { view: publicView(session), frames: [frameAt(session, 0, null, null, [])] };

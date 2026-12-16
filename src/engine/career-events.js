@@ -16,6 +16,32 @@ function getCareer(db) {
   return require('./board').getCareer(db);
 }
 
+function mediaModule() {
+  return require('./media');
+}
+
+// Tras resolver la conferencia previa de un clasico (ver buildConferenceEvent
+// mas arriba), usa la declaracion real del usuario (la opcion elegida, o lo
+// que escribio con sus propias palabras) para armar la previa de Medios, con
+// una respuesta del rival que reacciona al tono. Aislado con try/catch: un
+// fallo generando la previa nunca debe impedir que se resuelva el evento.
+async function maybeRecordConferencePreview(db, event, { quote, tone }) {
+  if (event.kind !== 'clasico' || event.subtype !== 'conferencia_previa' || !event.context) return;
+  try {
+    await mediaModule().recordClasicoConferencePreview(db, {
+      seasonYear: event.context.seasonYear,
+      myName: event.context.myName,
+      opponentName: event.context.opponentName,
+      homeName: event.context.homeName,
+      awayName: event.context.awayName,
+      quote,
+      tone,
+    });
+  } catch (err) {
+    console.error('career-events maybeRecordConferencePreview failed:', err);
+  }
+}
+
 // Clasicos reales del futbol chileno, por nombre de club (normalizado). Se
 // detectan comparando los nombres de ambos equipos del partido contra estos
 // pares, sin importar el orden ni los ids (que pueden variar entre guardados).
@@ -92,30 +118,30 @@ async function recentManagedResults(db, seasonYear, clubId, limit) {
   return { wins, draws, losses, played: rows.length };
 }
 
-async function insertEvent(db, { seasonYear, matchCount, kind, subtype, title, description, options }) {
+async function insertEvent(db, { seasonYear, matchCount, kind, subtype, title, description, options, context }) {
   const info = await db
     .prepare(
-      `INSERT INTO career_events (season_year, match_count, kind, subtype, title, description, options)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO career_events (season_year, match_count, kind, subtype, title, description, options, context)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
     )
-    .run(seasonYear, matchCount, kind, subtype || null, title, description, JSON.stringify(options));
+    .run(seasonYear, matchCount, kind, subtype || null, title, description, JSON.stringify(options), context ? JSON.stringify(context) : null);
   return getEventById(db, info.lastInsertRowid);
 }
 
 async function getEventById(db, id) {
   const row = await db.prepare('SELECT * FROM career_events WHERE id = ?').get(id);
   if (!row) return null;
-  return { ...row, options: JSON.parse(row.options) };
+  return { ...row, options: JSON.parse(row.options), context: row.context ? JSON.parse(row.context) : null };
 }
 
 async function getPendingEvents(db) {
   const rows = await db.prepare(`SELECT * FROM career_events WHERE status = 'pendiente' ORDER BY id ASC`).all();
-  return rows.map((row) => ({ ...row, options: JSON.parse(row.options) }));
+  return rows.map((row) => ({ ...row, options: JSON.parse(row.options), context: row.context ? JSON.parse(row.context) : null }));
 }
 
 async function getEventHistory(db, limit) {
   const rows = await db.prepare(`SELECT * FROM career_events ORDER BY id DESC LIMIT ?`).all(limit || 30);
-  return rows.map((row) => ({ ...row, options: JSON.parse(row.options) }));
+  return rows.map((row) => ({ ...row, options: JSON.parse(row.options), context: row.context ? JSON.parse(row.context) : null }));
 }
 
 // Evita que el mismo subtipo (dentro de un kind dado) se repita dos veces
@@ -364,6 +390,52 @@ async function buildClasicoEvent(db, career, seasonYear, matchCount, opponentNam
       { id: 'declaraciones_mesuradas', label: 'Dar declaraciones mesuradas', moraleDelta: 0, confidenceDelta: 2, reputationDelta: 2 },
       { id: 'celebrar_rivalidad', label: 'Celebrar la rivalidad sin polemizar', moraleDelta: 2, confidenceDelta: 1, reputationDelta: 1 },
     ],
+  };
+}
+
+// Conferencia de prensa EN VIVO antes de un clasico (no es un acontecimiento
+// post-partido como buildClasicoEvent de arriba): el usuario elige (o escribe
+// con sus propias palabras, via resolveEventWithText) la declaracion que va a
+// dar, y esa declaracion real se usa despues como la "previa" del clasico en
+// Medios (ver el gancho al final de resolveEvent/resolveEventWithText), junto
+// con una respuesta generada del rival que reacciona al tono elegido. No pasa
+// por el sistema de cooldown de 'clasico' (ver COOLDOWN en onMatchFinished):
+// se dispara aparte, al iniciar el partido, desde live-match.js.
+function buildConferenceEvent({ seasonYear, matchCount, myName, opponentName, homeClubId, awayClubId, homeName, awayName }) {
+  return {
+    seasonYear,
+    matchCount,
+    kind: 'clasico',
+    subtype: 'conferencia_previa',
+    title: `Conferencia previa: ${homeName} vs ${awayName}`,
+    description: `Los periodistas te esperan antes del clásico contra ${opponentName}. Lo que digas se va a repetir toda la semana. ¿Qué declaras?`,
+    options: [
+      {
+        id: 'confiada',
+        label: `"Vamos a salir a buscar el partido, con respeto pero sin ceder nada ante ${opponentName}."`,
+        moraleDelta: 1,
+        confidenceDelta: 1,
+        reputationDelta: 1,
+        fanDelta: 1,
+      },
+      {
+        id: 'humilde',
+        label: '"Hay que ser respetuosos, hablar poco y dejar todo adentro de la cancha."',
+        moraleDelta: 0,
+        confidenceDelta: 2,
+        reputationDelta: 0,
+        fanDelta: -2,
+      },
+      {
+        id: 'provocadora',
+        label: `"Les vamos a hacer sentir la localía, que ${opponentName} se vaya preparando."`,
+        moraleDelta: 2,
+        confidenceDelta: -1,
+        reputationDelta: -1,
+        fanDelta: 3,
+      },
+    ],
+    context: { seasonYear, myName, opponentName, homeClubId, awayClubId, homeName, awayName },
   };
 }
 
@@ -766,6 +838,9 @@ async function resolveEvent(db, eventId, optionId) {
     )
     .run(optionId, resultText, eventId);
 
+  const quote = (option.label || '').replace(/^"|"$/g, '');
+  await maybeRecordConferencePreview(db, event, { quote, tone: optionId });
+
   return { event: await getEventById(db, eventId), career: await getCareer(db) };
 }
 
@@ -806,6 +881,9 @@ async function resolveEventWithText(db, eventId, text) {
     )
     .run(cleanText, resultText, eventId);
 
+  const toneMap = { agresivo: 'provocadora', confiado: 'confiada', conciliador: 'humilde', neutral: 'humilde', evasivo: 'humilde' };
+  await maybeRecordConferencePreview(db, event, { quote: cleanText, tone: toneMap[outcome.tone] || 'humilde' });
+
   return { event: await getEventById(db, eventId), career: await getCareer(db) };
 }
 
@@ -828,4 +906,6 @@ module.exports = {
   getEventHistory,
   moraleProgressModifier,
   isRivalryPair,
+  buildConferenceEvent,
+  insertEvent,
 };
