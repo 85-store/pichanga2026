@@ -22,6 +22,38 @@ const compLinks = document.querySelectorAll('.comp-link');
 const sfxToggleBtn = document.querySelector('.season-box .sfx-toggle-btn');
 if (sfxToggleBtn) sfxToggleBtn.addEventListener('click', () => { if (window.toggleSfx) window.toggleSfx(); });
 
+// Menu movil: en pantallas angostas el sidebar y el panel derecho pasan a
+// ser paneles superpuestos (ver @media en styles.css) que se abren/cierran
+// con estos botones y se cierran solos al tocar el fondo o un link del nav.
+const mobileNavToggle = document.getElementById('mobile-nav-toggle');
+const mobileRsToggle = document.getElementById('mobile-rs-toggle');
+const mobileBackdrop = document.getElementById('mobile-backdrop');
+if (mobileNavToggle) {
+  mobileNavToggle.addEventListener('click', () => {
+    document.body.classList.toggle('sidebar-open');
+    document.body.classList.remove('rs-open');
+  });
+}
+if (mobileRsToggle) {
+  mobileRsToggle.addEventListener('click', () => {
+    document.body.classList.toggle('rs-open');
+    document.body.classList.remove('sidebar-open');
+  });
+}
+if (mobileBackdrop) {
+  mobileBackdrop.addEventListener('click', () => {
+    document.body.classList.remove('sidebar-open', 'rs-open');
+  });
+}
+const sidebarEl = document.querySelector('.sidebar');
+if (sidebarEl) {
+  sidebarEl.addEventListener('click', (ev) => {
+    if (window.innerWidth <= 860 && ev.target.closest('button, a')) {
+      document.body.classList.remove('sidebar-open');
+    }
+  });
+}
+
 // Cierra cualquier modal/backdrop con animación de salida antes de quitarlo
 // del DOM, en vez de desaparecer en seco; usado por app.js, career-events.js,
 // title.js y match.js para todas las ventanas emergentes del juego.

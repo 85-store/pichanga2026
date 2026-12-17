@@ -1316,3 +1316,99 @@ button.advance-btn:focus-visible, button.sim-btn:focus-visible, .ctl-btn:focus-v
 /* Nota: el marcador de partido ya no usa la "blade" diagonal de aqui abajo
    (ver el bloque de arriba, "tarjetas de fixture de CDF") porque el color
    de cada lado ahora lo pone directamente el club via .ms-side. */
+
+/* =====================================================================
+   RESPONSIVE: celular/tablet angosto. El shell de 3 columnas (sidebar +
+   main + right-sidebar, ~830px fijos solo de paneles) no cabe en una
+   pantalla de telefono, asi que ambos sidebars pasan a ser paneles
+   superpuestos (off-canvas) que se abren con los botones de una barra
+   superior movil, y el resto de grillas/tablas de ancho fijo se apilan
+   o se dejan scrollear horizontal.
+   ===================================================================== */
+.mobile-topbar { display: none; }
+.mobile-backdrop { display: none; }
+
+@media (max-width: 860px) {
+  body { flex-direction: column; }
+  #app { flex-direction: column; }
+
+  .mobile-topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; background: linear-gradient(180deg, var(--panel) 0%, #081021 100%);
+    border-bottom: 1px solid var(--border-soft); padding: 10px 14px;
+    position: sticky; top: 0; z-index: 70;
+  }
+  .mobile-topbar-title {
+    font-family: var(--font-display); font-size: 15px; font-weight: 400;
+    text-transform: uppercase; letter-spacing: 0.06em;
+  }
+  .mobile-topbar-title span { color: var(--accent); }
+  .mobile-icon-btn {
+    background: var(--panel-2); border: 1px solid var(--border); color: var(--text);
+    width: 38px; height: 38px; min-width: 38px; border-radius: 4px; font-size: 17px; cursor: pointer;
+  }
+
+  .sidebar, .right-sidebar {
+    position: fixed; top: 0; bottom: 0; width: min(82vw, 300px); z-index: 80;
+    transition: transform 0.22s ease; box-shadow: 0 0 30px rgba(0, 0, 0, 0.6);
+  }
+  .sidebar { left: 0; transform: translateX(-105%); }
+  .right-sidebar { right: 0; transform: translateX(105%); }
+  body.sidebar-open .sidebar { transform: translateX(0); }
+  body.rs-open .right-sidebar { transform: translateX(0); }
+
+  .mobile-backdrop {
+    position: fixed; inset: 0; background: rgba(2, 6, 16, 0.6); z-index: 75;
+  }
+  body:not(.sidebar-open):not(.rs-open) .mobile-backdrop { display: none; }
+  body.sidebar-open .mobile-backdrop, body.rs-open .mobile-backdrop { display: block; }
+
+  .main { padding: 16px; max-height: none; width: 100%; }
+
+  .view-header { flex-wrap: wrap; gap: 8px; }
+  .view-header h1 { font-size: 20px; }
+
+  /* Grillas de 2/4 columnas fijas: se apilan en una sola columna. */
+  .tac-editor-body,
+  .lineup-body,
+  .lineup-list,
+  .other-matches-list,
+  .leyenda-stats-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  /* Tablas: se dejan scrollear horizontal en vez de aplastarse. */
+  table.standings, table.roster {
+    display: block; overflow-x: auto; white-space: nowrap;
+  }
+
+  /* Marcador de partido: escudos y barras mas chicos para que quepan. */
+  .match-scoreboard { flex-wrap: wrap; }
+  .ms-side { padding: 10px 10px; font-size: 12px; }
+  .ms-side.ms-home { padding-left: 30px; }
+  .ms-side.ms-away { padding-right: 30px; }
+  .ms-side-crest { width: 38px; height: 38px; }
+  .ms-side.ms-home .ms-side-crest { left: -10px; }
+  .ms-side.ms-away .ms-side-crest { right: -4px; }
+  .ms-side-name { font-size: 11px; }
+  .ms-center { padding: 5px 10px; min-width: 64px; }
+  .ms-center-goal { font-size: 19px; }
+
+  .match-body { flex-direction: column; }
+  .pitch-wrap { width: 100%; }
+
+  /* Modales: ocupan casi todo el ancho en vez de un max-width pensado
+     para escritorio. */
+  .summary-modal, .pause-modal, .ce-modal, .title-modal, .confirm-modal,
+  .clasico-modal, .champion-modal, .balance-modal, .identity-modal,
+  .tac-editor-overlay, .lineup-overlay {
+    width: 94vw !important; max-width: 94vw !important; padding: 14px;
+  }
+}
+
+@media (max-width: 480px) {
+  .main { padding: 12px; }
+  .view-header h1 { font-size: 18px; }
+  .sidebar, .right-sidebar { width: 86vw; }
+  .ms-side-name { max-width: 70px; }
+}
