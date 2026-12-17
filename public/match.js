@@ -1307,11 +1307,119 @@ function showRegularSummary(summary) {
         <h4>Lesiones (${summary.injuries.length})</h4>
         ${summary.injuries.length ? `<ul>${summary.injuries.map((i) => `<li>${escHtml(i.player)} — ${escHtml(i.injury)} (${escHtml(i.severity)})</li>`).join('')}</ul>` : '<div class="empty-state">Ninguna.</div>'}
       </div>
-      <button class="close-btn" id="match-summary-close">Cerrar</button>
+      <div class="summary-actions">
+        <button class="close-btn" id="match-share-btn">📤 Compartir resultado</button>
+        <button class="close-btn" id="match-summary-close">Cerrar</button>
+      </div>
     </div>`;
   overlay.appendChild(backdrop);
+  document.getElementById('match-share-btn').addEventListener('click', (ev) => {
+    shareMatchResult(home, away, summary.homeGoals, summary.awayGoals, ev.currentTarget);
+  });
   document.getElementById('match-summary-close').addEventListener('click', () => {
     closeMatchViewer();
     if (window.onMatchFinished) window.onMatchFinished();
   });
+}
+
+// Genera una imagen (estilo tarjeta de marcador CDF, igual al de la pantalla
+// de partido) con el resultado final y la ofrece para compartir/descargar.
+// Dibuja todo con Canvas 2D en vez de capturar el DOM para no depender de
+// ninguna libreria externa; los escudos se cargan con crossOrigin porque
+// Wikimedia los sirve con CORS abierto (access-control-allow-origin: *),
+// lo que evita "tainted canvas" al exportar con toBlob.
+function loadCrestImage(url) {
+  return new Promise((resolve) => {
+    if (!url) { resolve(null); return; }
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    // Via /crest-proxy: Wikipedia sirve el escudo con una cadena de redirects
+    // cuyo salto intermedio no trae CORS, lo que el navegador rechaza al
+    // cargarlo con crossOrigin directo (necesario para poder exportar el
+    // canvas con toBlob sin que quede "tainted").
+    img.src = `/crest-proxy?url=${encodeURIComponent(url)}`;
+  });
+}
+
+async function shareMatchResult(home, away, homeGoals, awayGoals, triggerBtn) {
+  const originalLabel = triggerBtn ? triggerBtn.textContent : '';
+  if (triggerBtn) { triggerBtn.disabled = true; triggerBtn.textContent = 'Generando…'; }
+  try {
+    const W = 900, H = 320;
+    const canvas = document.createElement('canvas');
+    canvas.width = W; canvas.height = H;
+    const ctx = canvas.getContext('2d');
+
+    ctx.fillStyle = '#060b16';
+    ctx.fillRect(0, 0, W, H);
+
+    const homeColor = clubColor(home);
+    const awayColor = clubColor(away);
+    const halfW = W / 2;
+
+    ctx.fillStyle = homeColor.bg;
+    ctx.fillRect(0, 0, halfW, H);
+    ctx.fillStyle = awayColor.bg;
+    ctx.fillRect(halfW, 0, halfW, H);
+
+    const [homeImg, awayImg] = await Promise.all([
+      loadCrestImage(home.crestUrl),
+      loadCrestImage(away.crestUrl),
+    ]);
+
+    const crestSize = 170;
+    if (homeImg) ctx.drawImage(homeImg, -40, (H - crestSize) / 2, crestSize, crestSize);
+    if (awayImg) ctx.drawImage(awayImg, W - crestSize + 40, (H - crestSize) / 2, crestSize, crestSize);
+
+    ctx.textBaseline = 'middle';
+    ctx.font = "700 30px 'Anton', sans-serif";
+    ctx.textAlign = 'left';
+    ctx.fillStyle = homeColor.fg;
+    ctx.fillText((home.shortName || home.name).toUpperCase(), 150, H / 2);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = awayColor.fg;
+    ctx.fillText((away.shortName || away.name).toUpperCase(), W - 150, H / 2);
+
+    const centerW = 180;
+    ctx.fillStyle = '#0d1424';
+    ctx.fillRect(halfW - centerW / 2, H / 2 - 55, centerW, 110);
+    ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(halfW - centerW / 2, H / 2 - 55, centerW, 110);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#fff';
+    ctx.font = "700 56px 'Anton', sans-serif";
+    ctx.fillText(`${homeGoals} - ${awayGoals}`, halfW, H / 2 + 4);
+    ctx.font = "600 14px sans-serif";
+    ctx.fillStyle = '#f2c200';
+    ctx.fillText('PICHANGA 2026', halfW, H / 2 + 38);
+
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+    if (!blob) throw new Error('No se pudo generar la imagen');
+    const file = new File([blob], 'pichanga2026-resultado.png', { type: 'image/png' });
+
+    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({
+        files: [file],
+        title: 'Pichanga 2026',
+        text: `${home.shortName || home.name} ${homeGoals} - ${awayGoals} ${away.shortName || away.name}`,
+      });
+    } else {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'pichanga2026-resultado.png';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+  } catch (err) {
+    console.error('Error al compartir resultado', err);
+    alert('No se pudo generar la imagen para compartir.');
+  } finally {
+    if (triggerBtn) { triggerBtn.disabled = false; triggerBtn.textContent = originalLabel; }
+  }
 }

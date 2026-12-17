@@ -46,6 +46,38 @@ function buildApp() {
     });
   });
 
+  // Proxy de solo lectura para los escudos de Wikimedia: el marcador los
+  // dibuja en un <canvas> para generar la imagen de "compartir resultado",
+  // y Wikipedia sirve Special:FilePath con una cadena de redirects donde el
+  // salto intermedio no trae Access-Control-Allow-Origin (solo la respuesta
+  // final), lo que el navegador rechaza al cargar la imagen con
+  // crossOrigin="anonymous". Reenviando el archivo ya resuelto desde aqui,
+  // con CORS abierto, evita ese problema sin depender de un host externo.
+  const CREST_HOSTS = new Set(['en.wikipedia.org', 'commons.wikimedia.org', 'upload.wikimedia.org']);
+  app.get('/crest-proxy', async (req, res) => {
+    const target = req.query.url;
+    let parsed;
+    try {
+      parsed = new URL(target);
+    } catch {
+      return res.status(400).json({ error: 'URL invalida.' });
+    }
+    if (parsed.protocol !== 'https:' || !CREST_HOSTS.has(parsed.hostname)) {
+      return res.status(400).json({ error: 'Host no permitido.' });
+    }
+    try {
+      const upstream = await fetch(parsed, { headers: { 'User-Agent': 'PichangaGame/1.0' } });
+      if (!upstream.ok) return res.status(upstream.status).end();
+      res.set('Access-Control-Allow-Origin', '*');
+      res.set('Content-Type', upstream.headers.get('content-type') || 'image/png');
+      res.set('Cache-Control', 'public, max-age=86400');
+      const buf = Buffer.from(await upstream.arrayBuffer());
+      res.send(buf);
+    } catch (err) {
+      res.status(502).json({ error: err.message });
+    }
+  });
+
   app.use('/api/saves', requireAuth(), buildSavesRouter());
   app.use('/api/match', requireAuth(), resolveGameDb, buildMatchRouter());
   app.use('/api', requireAuth(), resolveGameDb, buildApiRouter());

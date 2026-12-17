@@ -417,6 +417,9 @@ ul.event-list li .ev-season { color: var(--accent); font-weight: 700; margin-rig
 .trophy-label { font-size: 10px; text-transform: uppercase; color: var(--text-dim); margin-top: 4px; }
 .trophy-winner { font-size: 11px; font-weight: 600; margin-top: 2px; }
 .close-btn { margin-top: 10px; background: var(--panel-2); border: 1px solid var(--border); color: var(--text); padding: 8px 14px; border-radius: 8px; cursor: pointer; }
+.summary-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.summary-actions .close-btn { margin-top: 10px; flex: 1; }
+.summary-actions .close-btn:disabled { opacity: 0.6; cursor: wait; }
 
 .clasico-modal { width: 480px; text-align: center; }
 .clasico-scoreboard { display: flex; align-items: center; justify-content: center; gap: 18px; margin-bottom: 6px; }
