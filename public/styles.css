@@ -120,30 +120,34 @@ button.advance-btn:disabled { opacity: 0.6; cursor: wait; }
   border-left: 4px solid transparent;
   color: var(--text-dim);
   padding: 12px 20px 12px 16px;
+  font-family: var(--font-display);
   font-size: 13px;
-  font-weight: 500;
-  letter-spacing: 0.01em;
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
   cursor: pointer;
-  transition: background 0.12s, color 0.12s;
+  transition: background 0.12s, color 0.12s, transform 0.12s;
 }
-.comp-link:hover { background: rgba(255, 255, 255, 0.05); color: var(--text); }
+.comp-link:hover { background: rgba(255, 255, 255, 0.06); color: var(--text); transform: translateX(3px); }
 .comp-link.active {
-  background: var(--panel-3);
-  border-left-color: var(--accent);
+  background: linear-gradient(90deg, var(--accent-soft) 0%, var(--panel-3) 65%, var(--panel-3) 100%);
+  border-left: 6px solid var(--accent);
   color: #fff;
-  font-weight: 700;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 26px) 100%, 0 100%);
+  box-shadow: 0 0 20px -4px rgba(240, 180, 41, 0.6);
 }
 .comp-link.active::after {
   content: '';
   position: absolute;
-  right: 12px;
+  right: 22px;
   top: 50%;
   transform: translateY(-50%);
   width: 0;
   height: 0;
-  border-top: 5px solid transparent;
-  border-bottom: 5px solid transparent;
-  border-left: 6px solid var(--accent);
+  border-top: 6px solid transparent;
+  border-bottom: 6px solid transparent;
+  border-left: 7px solid var(--accent);
+  filter: drop-shadow(0 0 4px rgba(240, 180, 41, 0.8));
 }
 
 /* ---- Sección "Partidos": pestañas Calendario/Liga/Copa Chile/Copa de la
@@ -1268,12 +1272,6 @@ button.advance-btn:focus-visible, button.sim-btn:focus-visible, .ctl-btn:focus-v
 .comp-link:focus-visible, .club-link:focus-visible {
   outline: none;
   box-shadow: inset 0 0 0 2px #fff;
-}
-
-/* ---- Fila activa del menu lateral: bloque en chaflan con resplandor ---- */
-.comp-link.active {
-  clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
-  box-shadow: inset 0 0 0 1px rgba(240, 180, 41, 0.22), 0 0 16px -5px rgba(240, 180, 41, 0.55);
 }
 
 /* ---- Logo del sidebar: subrayado en punta en vez de linea recta ---- */

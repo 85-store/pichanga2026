@@ -32,10 +32,15 @@ const {
 } = require('./team-identity');
 
 const PRESS_FOUL_BIAS = { bajo: -0.03, medio: 0, alto: 0.05 };
+// "ofensivo" bajado de ataque:0.6 a 0.45: era el principal motor de las
+// goleadas de 6-8 goles, mas que la probabilidad de gol por intento
+// (shotChance/onTarget/saveProb en simulateMinute, ya bajadas aparte): con
+// 0.6 un equipo ofensivo pasaba 35-40 de los 90 minutos en fase de ataque,
+// y ahi se acumulan los goles aunque cada intento individual sea mas dificil.
 const PHASE_WEIGHTS = {
   defensivo: { defensa: 0.55, armado: 0.35, ataque: 0.1 },
-  equilibrado: { defensa: 0.25, armado: 0.4, ataque: 0.35 },
-  ofensivo: { defensa: 0.08, armado: 0.32, ataque: 0.6 },
+  equilibrado: { defensa: 0.3, armado: 0.4, ataque: 0.3 },
+  ofensivo: { defensa: 0.15, armado: 0.4, ataque: 0.45 },
 };
 
 // Tipos de incidente dinamico (tribunas/hinchas/seguridad) que pueden pausar
@@ -742,11 +747,11 @@ function simulateMinute(session) {
   // Ademas de la mentalidad, un ataque claramente superior a la defensa rival
   // gana algo mas de peso para llegar a fase de ataque (no solo depende de
   // la actitud elegida, tambien de si la calidad real lo respalda).
-  const qualityTilt = Math.max(-0.5, Math.min(0.5, (possStrength - defStrength) / 160));
+  const qualityTilt = Math.max(-0.5, Math.min(0.5, (possStrength - defStrength) / 200));
   const phase = weightedPick([
-    { value: 'defensa', weight: Math.max(0.05, weights.defensa - qualityTilt * 0.3) },
+    { value: 'defensa', weight: Math.max(0.05, weights.defensa - qualityTilt * 0.2) },
     { value: 'armado', weight: weights.armado },
-    { value: 'ataque', weight: Math.max(0.05, weights.ataque + qualityTilt * 0.3) },
+    { value: 'ataque', weight: Math.max(0.05, weights.ataque + qualityTilt * 0.2) },
   ]);
 
   computePositions(session, possessionSide, phase);
