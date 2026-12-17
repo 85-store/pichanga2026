@@ -1200,3 +1200,116 @@ button.sim-btn.danger { background: var(--danger); color: #fff; }
   border: 1px solid var(--border); border-radius: 20px; padding: 2px 8px;
 }
 .leyenda-log-summary { margin: 4px 0 0; font-size: 13px; line-height: 1.5; }
+
+/* =====================================================================
+   PES 2017: lenguaje de formas angulares.
+   Mantiene la paleta navy/dorado ya construida (al usuario le gusto el
+   restyle anterior del menu) pero cambia el lenguaje de FORMA: esquinas
+   rectas cortadas en diagonal en vez de bordes redondeados genericos de
+   SaaS, tics diagonales junto a cada titulo de seccion, botones/pestañas
+   en chaflan, y un "blade" central brillante en el marcador de partido -
+   el detalle mas propio del HUD de PES 2017. Bloque unico al final del
+   archivo para que gane por orden de cascada sin reescribir cada regla
+   de arriba.
+   ===================================================================== */
+
+/* ---- Tic diagonal junto a cada titulo de seccion/panel/modal ---- */
+.view-header h1,
+.card h3,
+.stats-panel h4, .ticker-panel h4, .events-panel h4, .tactics-panel h4, .subs-panel h4, .inspire-panel h4,
+.copa-round h4,
+.lineup-group h4,
+.summary-modal h2, .pause-modal h2, .title-modal h2,
+.leyenda-card h2, .leyenda-card h3 {
+  position: relative;
+  padding-left: 14px;
+}
+.view-header h1::before,
+.card h3::before,
+.stats-panel h4::before, .ticker-panel h4::before, .events-panel h4::before, .tactics-panel h4::before, .subs-panel h4::before, .inspire-panel h4::before,
+.copa-round h4::before,
+.lineup-group h4::before,
+.summary-modal h2::before, .pause-modal h2::before, .title-modal h2::before,
+.leyenda-card h2::before, .leyenda-card h3::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 2px;
+  bottom: 2px;
+  width: 6px;
+  background: linear-gradient(180deg, var(--accent) 0%, var(--accent-2) 100%);
+  clip-path: polygon(45% 0, 100% 0, 55% 100%, 0 100%);
+}
+
+/* ---- Esquinas rectas (cortadas, no redondeadas) en paneles y tarjetas ---- */
+.card, .calendar-entry, .copa-match, .intl-slot, .match-history-row, .stat-tile, .record-row,
+.clasico-match-row, .stats-panel, .ticker-panel, .events-panel, .tactics-panel, .subs-panel,
+.inspire-panel, .sent-offer-row, .tac-editor-detail, .medios-card, .medios-analysis, .leyenda-card,
+.leyenda-stat, .summary-modal, .pause-modal, .ce-modal, .title-modal, .rs-module, .season-box {
+  border-radius: 2px;
+}
+
+/* ---- Botones y pestañas en chaflan (esquinas cortadas en diagonal) ---- */
+button.advance-btn, button.sim-btn, .ctl-btn, .title-btn, .nm-play-btn, .identity-pick-btn,
+.ce-option-btn, .offer-btn, .resign-btn, .rs-edit-btn, .match-history-btn, .heal-injuries-btn,
+.watch-btn, .close-btn, .slot-select, .slot-delete-btn, .partidos-tab, .division-switch-btn {
+  border-radius: 0;
+  clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%);
+}
+/* Foco visible: el outline normal queda cortado por el clip-path, asi que
+   el anillo de foco se dibuja hacia adentro (box-shadow inset si respeta
+   la forma recortada). */
+button.advance-btn:focus-visible, button.sim-btn:focus-visible, .ctl-btn:focus-visible,
+.title-btn:focus-visible, .nm-play-btn:focus-visible, .identity-pick-btn:focus-visible,
+.ce-option-btn:focus-visible, .offer-btn:focus-visible, .resign-btn:focus-visible,
+.rs-edit-btn:focus-visible, .match-history-btn:focus-visible, .heal-injuries-btn:focus-visible,
+.watch-btn:focus-visible, .close-btn:focus-visible, .slot-select:focus-visible,
+.slot-delete-btn:focus-visible, .partidos-tab:focus-visible, .division-switch-btn:focus-visible,
+.comp-link:focus-visible, .club-link:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px #fff;
+}
+
+/* ---- Fila activa del menu lateral: bloque en chaflan con resplandor ---- */
+.comp-link.active {
+  clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
+  box-shadow: inset 0 0 0 1px rgba(240, 180, 41, 0.22), 0 0 16px -5px rgba(240, 180, 41, 0.55);
+}
+
+/* ---- Logo del sidebar: subrayado en punta en vez de linea recta ---- */
+.brand {
+  border-bottom: none;
+  position: relative;
+}
+.brand::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  width: 70%;
+  background: linear-gradient(90deg, var(--accent) 0%, transparent 100%);
+  clip-path: polygon(0 0, 92% 0, 100% 100%, 0 100%);
+}
+
+/* ---- Marcador de partido: "blade" diagonal brillante al centro, al estilo
+   del HUD de PES 2017, en vez de la barra plana rectangular anterior. ---- */
+.match-scoreboard {
+  border-radius: 0;
+  clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
+  background: linear-gradient(90deg, var(--panel-3) 0%, var(--panel-2) 50%, var(--panel-3) 100%);
+  box-shadow: 0 0 0 1px var(--border), 0 10px 24px -12px rgba(0, 0, 0, 0.75);
+}
+.match-scoreboard::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  margin-left: -1.5px;
+  background: var(--accent);
+  clip-path: polygon(30% 0, 100% 0, 70% 100%, 0 100%);
+  box-shadow: 0 0 10px 1px rgba(240, 180, 41, 0.6);
+}
+.ms-score #ms-goals { text-shadow: 0 0 18px rgba(240, 180, 41, 0.4); }
