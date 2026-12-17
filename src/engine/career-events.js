@@ -59,7 +59,7 @@ const RIVALRIES = [
 // sintiendo demasiado seguidas incluso despues de sacar el bug de las
 // simulaciones "a escondidas" de Copa/Copa de la Liga - esto las espacia mas
 // de entrada, no depende de ningun otro bug.
-const COOLDOWN = { reunion: 6, exigencia: 10, polemica: 3, clasico: 4, hinchada: 4, prensa: 4 };
+const COOLDOWN = { reunion: 6, exigencia: 10, polemica: 3, hinchada: 4, prensa: 4 };
 
 function normalizeClubName(name) {
   return (name || '')
@@ -370,31 +370,7 @@ async function buildPolemicaEvent(db, career, seasonYear, matchCount, resultTag)
   };
 }
 
-async function buildClasicoEvent(db, career, seasonYear, matchCount, opponentName, resultTag) {
-  const resultText =
-    resultTag === 'win'
-      ? 'El triunfo deja a la hinchada feliz, pero también envalentonada.'
-      : resultTag === 'loss'
-      ? 'La derrota en el clásico duele el doble y la presión sube.'
-      : 'El empate dejó un sabor amargo para ambos lados.';
-
-  return {
-    seasonYear,
-    matchCount,
-    kind: 'clasico',
-    subtype: 'repercusiones',
-    title: `Clásico ante ${opponentName}`,
-    description: `La previa del clásico contra ${opponentName} ya venía con provocaciones y tensión, y tras el partido siguen las polémicas arbitrales y las declaraciones. ${resultText}`,
-    options: [
-      { id: 'reclamar_arbitraje', label: 'Reclamar públicamente por el arbitraje', moraleDelta: 3, confidenceDelta: -2, reputationDelta: -1 },
-      { id: 'declaraciones_mesuradas', label: 'Dar declaraciones mesuradas', moraleDelta: 0, confidenceDelta: 2, reputationDelta: 2 },
-      { id: 'celebrar_rivalidad', label: 'Celebrar la rivalidad sin polemizar', moraleDelta: 2, confidenceDelta: 1, reputationDelta: 1 },
-    ],
-  };
-}
-
-// Conferencia de prensa EN VIVO antes de un clasico (no es un acontecimiento
-// post-partido como buildClasicoEvent de arriba): el usuario elige (o escribe
+// Conferencia de prensa EN VIVO antes de un clasico: el usuario elige (o escribe
 // con sus propias palabras, via resolveEventWithText) la declaracion que va a
 // dar, y esa declaracion real se usa despues como la "previa" del clasico en
 // Medios (ver el gancho al final de resolveEvent/resolveEventWithText), junto
@@ -672,11 +648,14 @@ async function onMatchFinished(db, seasonYear, homeClubId, awayClubId, result, c
   const matchCount = career.matches_managed + 1;
   const createdEvents = [];
 
+  // Nota: ya no se genera aca un acontecimiento de "declaraciones" post-
+  // clasico (buildClasicoEvent, mas arriba en este archivo). Las declaraciones
+  // de un clasico son SIEMPRE pre-partido ahora (ver buildConferenceEvent,
+  // disparada desde live-match.js al iniciar el partido): tener las dos
+  // confundia al usuario, que las esperaba antes y las recibia recien despues
+  // de jugar. last_clasico_at queda sin uso (se mantiene en la tabla career
+  // por compatibilidad, sin romper nada).
   const myName = await getClubName(db, career.club_id);
-  if (isRivalryPair(myName, opponentName) && matchCount - career.last_clasico_at >= COOLDOWN.clasico) {
-    createdEvents.push(await buildClasicoEvent(db, career, seasonYear, matchCount, opponentName, resultTag));
-    career.last_clasico_at = matchCount;
-  }
 
   // La confianza del directorio tambien tiene que sentir la tabla de
   // posiciones partido a partido, no solo las conversaciones puntuales

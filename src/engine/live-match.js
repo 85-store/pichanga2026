@@ -757,8 +757,12 @@ function simulateMinute(session) {
   if (phase === 'ataque') {
     const style = session[possessionSide].tactics.style;
     const styleBonus = style === 'directo' ? 0.05 : style === 'contragolpe' ? 0.03 : 0.015;
-    let shotChance = 0.2 + (possStrength - defStrength) / 140 + styleBonus;
-    shotChance = Math.max(0.05, Math.min(0.62, shotChance));
+    // Menos sensible a la brecha de nivel (antes /140, techo 0.62) y techo mas
+    // bajo: con equipos muy desparejos esto venia componiendose con onTarget y
+    // saveProb mas abajo y daba partidos de 6-8 goles sin que la mentalidad ni
+    // el rival tuvieran forma real de frenarlo.
+    let shotChance = 0.2 + (possStrength - defStrength) / 170 + styleBonus;
+    shotChance = Math.max(0.05, Math.min(0.52, shotChance));
 
     if (chance(shotChance)) {
       const shooter = weightedSide(
@@ -769,14 +773,14 @@ function simulateMinute(session) {
       if (shooter) {
         focusPlayer = shooter;
         session.stats[possessionSide].shots += 1;
-        const onTarget = chance(0.5 + (shooter.rating - 60) / 300);
+        const onTarget = chance(0.48 + (shooter.rating - 60) / 330);
         if (!onTarget) {
           events.push({ minute, type: 'remate', team: possessionSide, playerId: shooter.id, player: shooter.full_name, detail: 'afuera' });
         } else {
           session.stats[possessionSide].onTarget += 1;
           const keeper = session[defSide].lineup.find((p) => p.onField && p.position === 'Portero');
           const keeperRating = keeper ? keeper.rating : 45;
-          const saveProb = Math.max(0.08, Math.min(0.65, 0.3 + (keeperRating - shooter.rating) / 160));
+          const saveProb = Math.max(0.12, Math.min(0.68, 0.32 + (keeperRating - shooter.rating) / 145));
           if (chance(saveProb)) {
             events.push({ minute, type: 'atajada', team: defSide, playerId: keeper ? keeper.id : null, player: keeper ? keeper.full_name : 'Portero', shooter: shooter.full_name });
           } else {
