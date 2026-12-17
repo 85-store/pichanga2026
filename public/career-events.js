@@ -8,6 +8,13 @@ const CE_ICONS = { reunion: '🗂️', exigencia: '📈', polemica: '🔥', clas
 
 let ceQueue = [];
 let ceShowing = false;
+// Id del acontecimiento que esta en pantalla ahora mismo (ya sacado de ceQueue
+// con shift). Sin esto, si checkCareerEvents() se llama de nuevo mientras el
+// usuario todavia no responde el modal actual, el mismo evento (pendiente en
+// el backend) volvia a encolarse como si fuera otro: salian "2 acontecimientos"
+// identicos y, al responder el segundo, el backend lo rechazaba con "ya fue
+// resuelto" porque el primero ya lo habia marcado resuelto.
+let ceCurrentId = null;
 
 async function ceApi(path, opts) {
   const res = await window.apiFetch('/api' + path, opts);
@@ -20,7 +27,9 @@ window.checkCareerEvents = async function checkCareerEvents() {
   try {
     const pending = await ceApi('/career-events/pending');
     if (!pending.length) return;
-    ceQueue = ceQueue.concat(pending.filter((e) => !ceQueue.some((q) => q.id === e.id)));
+    ceQueue = ceQueue.concat(
+      pending.filter((e) => e.id !== ceCurrentId && !ceQueue.some((q) => q.id === e.id))
+    );
     ceShowNext();
   } catch (err) {
     // No debe interrumpir el flujo del juego si esto falla.
@@ -33,6 +42,7 @@ function ceShowNext() {
   const event = ceQueue.shift();
   if (!event) return;
   ceShowing = true;
+  ceCurrentId = event.id;
 
   const modalRoot = document.getElementById('modal-root');
   const backdrop = document.createElement('div');
@@ -75,6 +85,7 @@ function ceShowNext() {
     backdrop.querySelector('.ce-continue-btn').addEventListener('click', () => {
       window.closeModal(backdrop, () => {
         ceShowing = false;
+        ceCurrentId = null;
         ceShowNext();
       });
     });
