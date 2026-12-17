@@ -223,6 +223,10 @@ function renderTitleScreen() {
           <button class="music-btn sfx-toggle-btn" data-no-sfx title="Silenciar efectos de sonido">🔊</button>
         </div>
       </div>
+      <a class="creator-credit" href="https://www.tiktok.com/@fzken01" target="_blank" rel="noopener noreferrer">
+        <img class="creator-credit-pic" src="creator-tiktok.jpg" alt="">
+        <span>Apoya al creador de este juego <strong>@fzkn.uch</strong></span>
+      </a>
     </div>`;
   startBgCarousel();
 
