@@ -42,6 +42,54 @@ const STADIUM_BY_CLUB_NAME = {
 // cualquiera de los dos finalistas.
 const NEUTRAL_FINAL_STADIUM = 'stadiums/nacional-neutral.png';
 
+// Color de camiseta de cada club (aproximado), usado para pintar el bloque
+// del marcador en pantalla de partido (estilo tarjeta de resultado). El
+// texto (fg) se ajusta a oscuro en los clubes de fondo claro (amarillo)
+// para mantener contraste; el resto usa blanco. Cualquier club no listado
+// cae al color por defecto definido en CLUB_COLOR_DEFAULT.
+const CLUB_COLORS = {
+  // Primera A
+  'Audax Italiano': { bg: '#0c8a3e', fg: '#ffffff' },
+  Cobresal: { bg: '#e8720c', fg: '#ffffff' },
+  'Colo-Colo': { bg: '#121212', fg: '#ffffff' },
+  'Coquimbo Unido': { bg: '#0f6e6a', fg: '#ffffff' },
+  'Deportes Concepción': { bg: '#6a1b9a', fg: '#ffffff' },
+  'Deportes La Serena': { bg: '#8c1c1c', fg: '#ffffff' },
+  'Deportes Limache': { bg: '#1c7a3e', fg: '#ffffff' },
+  'Everton de Viña del Mar': { bg: '#f2c200', fg: '#13294b' },
+  Huachipato: { bg: '#163a6b', fg: '#ffffff' },
+  Ñublense: { bg: '#c21f27', fg: '#ffffff' },
+  "O'Higgins": { bg: '#29abe2', fg: '#ffffff' },
+  Palestino: { bg: '#141414', fg: '#ffffff' },
+  'Unión La Calera': { bg: '#5e1f86', fg: '#ffffff' },
+  'Universidad Católica': { bg: '#0b2d6b', fg: '#ffffff' },
+  'Universidad de Chile': { bg: '#13448c', fg: '#ffffff' },
+  'Universidad de Concepción': { bg: '#174fa2', fg: '#ffffff' },
+  // Primera B
+  Cobreloa: { bg: '#b35418', fg: '#ffffff' },
+  'Curicó Unido': { bg: '#2a6fb0', fg: '#ffffff' },
+  'Deportes Antofagasta': { bg: '#5a2a82', fg: '#ffffff' },
+  'Deportes Copiapó': { bg: '#1d4e89', fg: '#ffffff' },
+  'Deportes Iquique': { bg: '#2fa8d5', fg: '#ffffff' },
+  'Deportes Puerto Montt': { bg: '#1f7a3d', fg: '#ffffff' },
+  'Deportes Recoleta': { bg: '#1d3f72', fg: '#ffffff' },
+  'Deportes Santa Cruz': { bg: '#9c1f28', fg: '#ffffff' },
+  'Deportes Temuco': { bg: '#1f7a3d', fg: '#ffffff' },
+  Magallanes: { bg: '#3a8fd1', fg: '#ffffff' },
+  'Rangers de Talca': { bg: '#103c1f', fg: '#ffffff' },
+  'San Luis de Quillota': { bg: '#f0c419', fg: '#1a1a1a' },
+  'San Marcos de Arica': { bg: '#2e7d32', fg: '#ffffff' },
+  'Santiago Wanderers': { bg: '#0f7a3d', fg: '#ffffff' },
+  'Unión Española': { bg: '#b5121b', fg: '#ffffff' },
+  'Unión San Felipe': { bg: '#8c1c1c', fg: '#ffffff' },
+};
+const CLUB_COLOR_DEFAULT = { bg: 'var(--panel-3)', fg: '#ffffff' };
+
+function clubColor(club) {
+  if (!club) return CLUB_COLOR_DEFAULT;
+  return CLUB_COLORS[club.name] || CLUB_COLOR_DEFAULT;
+}
+
 function stadiumImageFor(homeClub, view) {
   if (view && view.neutralVenue) return NEUTRAL_FINAL_STADIUM;
   if (!homeClub) return null;
@@ -422,12 +470,22 @@ function renderMatchShell() {
     <div class="match-overlay">
       ${mx.view.neutralVenue ? '<div class="neutral-venue-banner">🏟️ Estadio Nacional — sede neutral</div>' : ''}
       <div class="match-scoreboard">
-        <div class="ms-team">${crest(home.crestUrl, 36)}<span>${escHtml(home.shortName || home.name)}</span></div>
-        <div class="ms-score">
-          <span id="ms-goals">0 - 0</span>
+        <div class="ms-side ms-home" style="background:${clubColor(home).bg};color:${clubColor(home).fg}">
+          ${home.crestUrl ? `<img class="ms-side-crest" src="${escHtml(home.crestUrl)}" alt="" onerror="this.style.visibility='hidden'">` : ''}
+          <span class="ms-side-name">${escHtml(home.shortName || home.name)}</span>
+        </div>
+        <div class="ms-center">
+          <div class="ms-center-score">
+            <span class="ms-center-goal" id="ms-goal-home">0</span>
+            <span class="ms-center-sep">-</span>
+            <span class="ms-center-goal" id="ms-goal-away">0</span>
+          </div>
           <div class="ms-clock" id="ms-clock">0'</div>
         </div>
-        <div class="ms-team away"><span>${escHtml(away.shortName || away.name)}</span>${crest(away.crestUrl, 36)}</div>
+        <div class="ms-side ms-away" style="background:${clubColor(away).bg};color:${clubColor(away).fg}">
+          <span class="ms-side-name">${escHtml(away.shortName || away.name)}</span>
+          ${away.crestUrl ? `<img class="ms-side-crest" src="${escHtml(away.crestUrl)}" alt="" onerror="this.style.visibility='hidden'">` : ''}
+        </div>
         <button class="match-close-btn" id="match-close-btn">✕</button>
       </div>
 
@@ -823,7 +881,8 @@ function eventSfxFor(ev) {
 }
 
 function applyFrame(frame, skipAnimation) {
-  document.getElementById('ms-goals').textContent = `${frame.scoreHome} - ${frame.scoreAway}`;
+  document.getElementById('ms-goal-home').textContent = frame.scoreHome;
+  document.getElementById('ms-goal-away').textContent = frame.scoreAway;
   const clockEl = document.getElementById('ms-clock');
   if (clockEl) clockEl.textContent = frame.minute > 90 ? `90+${frame.minute - 90}'` : `${frame.minute}'`;
 
