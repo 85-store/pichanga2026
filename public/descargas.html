@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Pichanga 2026 — Descargas</title>
+<meta name="description" content="Pichanga 2026: simulador de manager de fútbol chileno. Jugá gratis en el navegador." />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Inter:wght@400;500;600;700&family=Anton&display=swap">
+<style>
+  :root {
+    --bg: #050a16;
+    --panel: #0e1a33;
+    --panel-2: #142a4d;
+    --panel-3: #1b3461;
+    --border: rgba(255,255,255,0.08);
+    --text: #eef2f8;
+    --text-dim: #93a1bd;
+    --accent: #f0b429;
+    --accent-soft: rgba(240,180,41,0.16);
+    --accent-2: #3d7fd6;
+    --font-display: 'Anton', 'Space Grotesk', sans-serif;
+    --font-body: 'Inter', 'Segoe UI', sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: var(--font-body);
+    color: var(--text);
+    background: radial-gradient(ellipse 120% 70% at 50% -10%, #1b3461 0%, #0a1528 45%, #050a16 100%);
+    min-height: 100vh;
+    overflow-x: hidden;
+    position: relative;
+  }
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      repeating-linear-gradient(115deg, rgba(240,180,41,0.035) 0 2px, transparent 2px 140px),
+      repeating-linear-gradient(-115deg, rgba(61,127,214,0.05) 0 2px, transparent 2px 160px);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  nav {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 28px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(5,10,22,0.6);
+    backdrop-filter: blur(6px);
+  }
+  .nav-brand { font-family: var(--font-display); font-weight: 400; font-size: 22px; letter-spacing: 0.02em; }
+  .nav-brand span { color: var(--accent); }
+  .nav-cta {
+    font-family: var(--font-display); font-weight: 400; font-size: 14px; letter-spacing: 0.02em;
+    color: #1c1203; background: var(--accent); border: none; border-radius: 999px;
+    padding: 10px 20px; text-decoration: none; display: inline-block;
+  }
+  .nav-cta:hover { filter: brightness(1.08); }
+
+  main { position: relative; z-index: 1; }
+
+  .hero { text-align: center; padding: 56px 20px 24px; }
+  .hero-eyebrow {
+    font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent);
+    font-weight: 700; margin-bottom: 10px;
+  }
+  .hero h1 {
+    font-family: var(--font-display); font-weight: 400; margin: 0 0 14px;
+    font-size: clamp(32px, 7vw, 62px); line-height: 1;
+    background: linear-gradient(180deg, #fff 0%, var(--accent) 120%);
+    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .hero p { color: var(--text-dim); max-width: 560px; margin: 0 auto; font-size: 16px; }
+
+  .box-wrap { display: flex; justify-content: center; padding: 28px 20px 10px; perspective: 1400px; }
+  .box {
+    position: relative;
+    width: min(92vw, 460px);
+    border-radius: 14px;
+    background: #0a1730;
+    border: 2px solid rgba(255,255,255,0.15);
+    box-shadow: 0 30px 70px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.04) inset;
+    transform: rotateY(-6deg) rotateX(2deg);
+    transition: transform 0.4s ease;
+    overflow: hidden;
+  }
+  .box:hover { transform: rotateY(0deg) rotateX(0deg); }
+  .box-platform-bar {
+    background: #f4f6fb; color: #0a1730;
+    display: flex; align-items: center; justify-content: center; gap: 14px;
+    padding: 12px 10px; font-weight: 700; font-size: 13px;
+  }
+  .box-platform-bar .plat { display: flex; align-items: center; gap: 6px; opacity: 0.55; }
+  .box-platform-bar .plat.live { opacity: 1; color: #1b3461; }
+  .box-platform-bar .sep { width: 1px; height: 16px; background: rgba(10,23,48,0.2); }
+  .box-art {
+    position: relative;
+    aspect-ratio: 3 / 4;
+    background:
+      linear-gradient(180deg, rgba(5,10,22,0.15) 0%, rgba(5,10,22,0.85) 75%, #050a16 100%),
+      url('stadiums/estadio-nacional.jpg') center 30%/cover no-repeat;
+  }
+  .box-art::after {
+    content: '';
+    position: absolute; inset: 0;
+    background: radial-gradient(circle at 50% 20%, rgba(240,180,41,0.18), transparent 60%);
+  }
+  .box-art .wordmark {
+    position: absolute; left: 0; right: 0; bottom: 14px; text-align: center; z-index: 2;
+  }
+  .box-art .wordmark .line1 {
+    font-family: var(--font-display); font-weight: 400; font-size: 15px; letter-spacing: 0.3em;
+    color: var(--text-dim);
+  }
+  .box-art .wordmark .line2 {
+    font-family: var(--font-display); font-weight: 400; line-height: 0.95;
+    font-size: clamp(40px, 11vw, 58px);
+    background: linear-gradient(180deg, #fff 0%, var(--accent) 100%);
+    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 4px 18px rgba(240,180,41,0.35));
+  }
+  .box-art .badge-year {
+    position: absolute; top: 14px; right: 14px; z-index: 2;
+    background: var(--accent); color: #1c1203; font-family: var(--font-display); font-weight: 400;
+    font-size: 13px; padding: 6px 10px; border-radius: 6px; transform: rotate(4deg);
+  }
+  .box-art .crest-row {
+    position: absolute; top: 18px; left: 18px; right: 18px; z-index: 2;
+    display: flex; gap: 8px; font-size: 22px; opacity: 0.9;
+  }
+
+  .ctas { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 30px 20px 8px; }
+  .cta-btn {
+    width: min(92vw, 420px);
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    padding: 15px 20px; border-radius: 12px; border: none; cursor: pointer;
+    font-family: var(--font-body); font-weight: 700; font-size: 15px;
+    text-decoration: none; color: #fff;
+    transition: transform 0.15s ease, filter 0.15s ease;
+  }
+  .cta-btn:hover { transform: translateY(-2px); filter: brightness(1.08); }
+  .cta-btn.primary { background: linear-gradient(90deg, var(--accent-2), #5aa0f2); box-shadow: 0 10px 24px rgba(61,127,214,0.35); }
+  .cta-btn.android { background: linear-gradient(90deg, #2fae57, #3ecf72); box-shadow: 0 10px 24px rgba(47,174,87,0.3); }
+  .cta-btn.soon { background: var(--panel-2); color: var(--text-dim); border: 1px solid var(--border); cursor: default; box-shadow: none; }
+  .cta-btn.soon:hover { transform: none; filter: none; }
+  .cta-btn .ico { font-size: 18px; line-height: 1; }
+  .cta-btn .tag {
+    font-size: 10px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase;
+    background: rgba(255,255,255,0.18); padding: 3px 7px; border-radius: 999px;
+  }
+
+  .features { max-width: 840px; margin: 50px auto; padding: 0 20px; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+  .feature { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 18px; }
+  .feature .f-ico { font-size: 26px; margin-bottom: 8px; }
+  .feature h3 { font-family: var(--font-display); font-weight: 400; font-size: 16px; margin: 0 0 6px; }
+  .feature p { color: var(--text-dim); font-size: 13px; margin: 0; line-height: 1.5; }
+
+  footer {
+    position: relative; z-index: 1;
+    text-align: center; padding: 30px 20px 40px; color: var(--text-dim); font-size: 13px;
+    border-top: 1px solid var(--border); margin-top: 20px;
+  }
+  footer a { color: var(--accent); text-decoration: none; }
+</style>
+</head>
+<body>
+  <nav>
+    <div class="nav-brand">PICHANGA <span>2026</span></div>
+    <a class="nav-cta" href="/">Jugar ahora</a>
+  </nav>
+
+  <main>
+    <section class="hero">
+      <div class="hero-eyebrow">Manager de fútbol chileno</div>
+      <h1>LLEVÁ TU CARRERA<br>A TODAS PARTES</h1>
+      <p>Dirigí a tu club favorito del fútbol chileno: fichajes, tácticas, partido a partido, temporada tras temporada. Gratis, directo en el navegador.</p>
+    </section>
+
+    <div class="box-wrap">
+      <div class="box">
+        <div class="box-platform-bar">
+          <span class="plat live">🌐 Web</span>
+          <span class="sep"></span>
+          <span class="plat live">🤖 Android</span>
+          <span class="sep"></span>
+          <span class="plat">🪟 Windows</span>
+          <span class="sep"></span>
+          <span class="plat"> iOS</span>
+        </div>
+        <div class="box-art">
+          <div class="badge-year">26/27</div>
+          <div class="wordmark">
+            <div class="line1">TEMPORADA</div>
+            <div class="line2">PICHANGA</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="ctas">
+      <a class="cta-btn primary" href="/">
+        <span class="ico">🌐</span> Jugar en el navegador <span class="tag">Disponible</span>
+      </a>
+      <a class="cta-btn android" href="#" id="apk-link">
+        <span class="ico">🤖</span> Descargar APK (Android) <span class="tag">Próximamente</span>
+      </a>
+      <span class="cta-btn soon"><span class="ico">🪟</span> Windows <span class="tag">Próximamente</span></span>
+      <span class="cta-btn soon"><span class="ico"></span> iOS <span class="tag">Próximamente</span></span>
+    </div>
+
+    <section class="features">
+      <div class="feature">
+        <div class="f-ico">⚽</div>
+        <h3>Liga completa</h3>
+        <p>Primera A, Primera B, Copa Chile y Supercopa, con calendario real y tabla de posiciones en vivo.</p>
+      </div>
+      <div class="feature">
+        <div class="f-ico">🧠</div>
+        <h3>Tácticas y plantel</h3>
+        <p>Armá tu formación, fichá y vendé jugadores, y manejá los partidos minuto a minuto.</p>
+      </div>
+      <div class="feature">
+        <div class="f-ico">💾</div>
+        <h3>Guardado por cuenta</h3>
+        <p>Creá tu cuenta y seguí tu carrera desde cualquier dispositivo, sin perder el progreso.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    Pichanga 2026 es un proyecto de fans, sin fines comerciales, no afiliado a la ANFP ni a ningún club.
+    <br>
+    Apoyá al creador en TikTok <a href="https://www.tiktok.com/@fzken01" target="_blank" rel="noopener noreferrer">@fzkn.uch</a>
+  </footer>
+
+  <script>
+    document.getElementById('apk-link').addEventListener('click', (e) => {
+      e.preventDefault();
+      alert('El APK para Android todavía está en construcción. Por ahora podés jugar directo en el navegador, inclusive desde el celular (tocá "Jugar ahora").');
+    });
+  </script>
+</body>
+</html>
