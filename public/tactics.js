@@ -66,8 +66,24 @@ async function renderFormationModule() {
     }
     const data = await res.json();
     const formation = (data.saved && data.saved.formation) || LINEUP_FORMATIONS[0];
-    const starterIds = data.saved ? new Set(data.saved.playerIds) : autoPickLineup(data.roster);
-    const starters = data.roster.filter((p) => starterIds.has(p.id));
+    // data.saved.playerIds viene en el mismo orden en que se guardaron los
+    // puestos (ver tac-save-btn mas abajo): respetamos ese orden exacto en vez
+    // de reconstruirlo por rating, para que el puesto de cada titular no
+    // "se decida solo" al volver a esta pantalla.
+    let starters;
+    if (data.saved) {
+      const byId = new Map(data.roster.map((p) => [p.id, p]));
+      const slots = (CLIENT_FORMATIONS[formation] || CLIENT_FORMATIONS['4-4-2']).slots;
+      starters = data.saved.playerIds
+        .map((id, i) => {
+          const p = byId.get(id);
+          return p ? { ...p, slot: slots[i] ? { group: slots[i].group, x: slots[i].x, y: slots[i].y } : null } : null;
+        })
+        .filter(Boolean);
+    } else {
+      const starterIds = autoPickLineup(data.roster);
+      starters = data.roster.filter((p) => starterIds.has(p.id));
+    }
 
     box.innerHTML = `
       <div class="label">Formación</div>
@@ -96,10 +112,19 @@ async function refreshRightSidebar() {
 window.refreshRightSidebar = refreshRightSidebar;
 
 // ---- Editor tactico de pantalla completa ----
-function tacAssignSlots(players, formationName) {
+// `preferredOrder` (opcional) es el orden exacto en que el usuario ya tenia
+// colocados los jugadores (p.ej. el `slotAssignment` actual antes de cambiar
+// de formacion): se usa para decidir quien cae en cada puesto DENTRO de un
+// mismo grupo (DEF/MID/FWD), en vez de reordenar por rating, para no deshacer
+// una colocacion manual que el usuario ya eligio. Sin `preferredOrder` (primera
+// carga sin alineacion guardada) se recurre al rating como antes.
+function tacAssignSlots(players, formationName, preferredOrder) {
   const formation = CLIENT_FORMATIONS[formationName] || CLIENT_FORMATIONS['4-4-2'];
   const byGroup = { GK: [], DEF: [], MID: [], FWD: [] };
-  for (const p of [...players].sort((a, b) => (b.rating || 0) - (a.rating || 0))) {
+  const ordered = preferredOrder
+    ? [...players].sort((a, b) => preferredOrder.indexOf(a.id) - preferredOrder.indexOf(b.id))
+    : [...players].sort((a, b) => (b.rating || 0) - (a.rating || 0));
+  for (const p of ordered) {
     byGroup[CLIENT_POSITION_TO_GROUP[p.position] || 'MID'].push(p);
   }
   const used = new Set();
@@ -127,8 +152,12 @@ function openTacticsEditor(data) {
     slotAssignment: null,
     selected: null, // { type: 'slot', index } | { type: 'bench', playerId }
   };
+  // Si hay una alineacion guardada valida para esta formacion, el array
+  // playerIds YA esta en orden de puesto (ver tac-save-btn): se usa tal cual,
+  // sin recalcular nada, para que el puesto de cada titular sea exactamente
+  // el que el usuario eligio la ultima vez.
   ed.slotAssignment = validSaved
-    ? tacAssignSlots(roster.filter((p) => data.saved.playerIds.includes(p.id)), ed.formation)
+    ? data.saved.playerIds.slice()
     : tacAssignSlots(roster.filter((p) => autoPickLineup(roster).has(p.id)), ed.formation);
 
   tacticsRoot.innerHTML = `
@@ -263,9 +292,12 @@ function openTacticsEditor(data) {
   }
 
   document.getElementById('tac-formation').addEventListener('change', (e) => {
-    const currentStarterIds = ed.slotAssignment.filter((id) => id != null);
+    // El orden actual (no el rating) decide quien cae en cada puesto nuevo
+    // dentro de su grupo, para no deshacer una colocacion manual del usuario
+    // solo porque cambio de formacion.
+    const currentOrder = ed.slotAssignment.filter((id) => id != null);
     ed.formation = e.target.value;
-    ed.slotAssignment = tacAssignSlots(roster.filter((p) => currentStarterIds.includes(p.id)), ed.formation);
+    ed.slotAssignment = tacAssignSlots(roster.filter((p) => currentOrder.includes(p.id)), ed.formation, currentOrder);
     ed.selected = null;
     refresh();
   });
