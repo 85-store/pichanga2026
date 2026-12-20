@@ -1537,8 +1537,24 @@ async function renderCalendarTab() {
 
 function renderCalendarData(entries, tacticsData) {
   const formation = (tacticsData.saved && tacticsData.saved.formation) || LINEUP_FORMATIONS[0];
-  const starterIds = tacticsData.saved ? new Set(tacticsData.saved.playerIds) : autoPickLineup(tacticsData.roster);
-  const starters = tacticsData.roster.filter((p) => starterIds.has(p.id));
+  // Igual que renderFormationModule en tactics.js: respetamos el orden de
+  // saved.playerIds y le pegamos el slot de la formacion a cada uno, para que
+  // assignFormationSlots no reordene por rating y las posiciones de esta
+  // tarjeta "se cambien solas" cada vez que se entra a Calendario.
+  let starters;
+  if (tacticsData.saved) {
+    const byId = new Map(tacticsData.roster.map((p) => [p.id, p]));
+    const slots = (CLIENT_FORMATIONS[formation] || CLIENT_FORMATIONS['4-4-2']).slots;
+    starters = tacticsData.saved.playerIds
+      .map((id, i) => {
+        const p = byId.get(id);
+        return p ? { ...p, slot: slots[i] ? { group: slots[i].group, x: slots[i].x, y: slots[i].y } : null } : null;
+      })
+      .filter(Boolean);
+  } else {
+    const starterIds = autoPickLineup(tacticsData.roster);
+    starters = tacticsData.roster.filter((p) => starterIds.has(p.id));
+  }
 
   mainView.innerHTML = `
     ${partidosTabBarHtml('calendario')}
