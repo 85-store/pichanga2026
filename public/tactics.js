@@ -90,10 +90,10 @@ async function renderFormationModule() {
       <div class="rs-formation-name">${tEsc(formation)}</div>
       <div class="pitch-wrap board-wrap">
         <svg class="pitch" viewBox="0 0 100 64" preserveAspectRatio="none">
-          <rect x="0" y="0" width="100" height="64" class="pitch-grass"/>
-          <rect x="0.5" y="0.5" width="99" height="63" class="pitch-line"/>
-          <line x1="50" y1="0" x2="50" y2="64" class="pitch-line"/>
-          <circle cx="50" cy="32" r="8" class="pitch-line"/>
+          <rect x="0" y="0" width="100" height="64" class="pitch-grass" fill="#163a22"/>
+          <rect x="0.5" y="0.5" width="99" height="63" class="pitch-line" fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="0.4"/>
+          <line x1="50" y1="0" x2="50" y2="64" class="pitch-line" fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="0.4"/>
+          <circle cx="50" cy="32" r="8" class="pitch-line" fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="0.4"/>
         </svg>
         <div class="formation-board" id="rs-formation-board"></div>
       </div>
@@ -169,10 +169,10 @@ function openTacticsEditor(data) {
             <label>Formación <select id="tac-formation">${LINEUP_FORMATIONS.map((f) => `<option value="${f}" ${f === ed.formation ? 'selected' : ''}>${f}</option>`).join('')}</select></label>
             <div class="pitch-wrap board-wrap">
               <svg class="pitch" viewBox="0 0 100 64" preserveAspectRatio="none">
-                <rect x="0" y="0" width="100" height="64" class="pitch-grass"/>
-                <rect x="0.5" y="0.5" width="99" height="63" class="pitch-line"/>
-                <line x1="50" y1="0" x2="50" y2="64" class="pitch-line"/>
-                <circle cx="50" cy="32" r="8" class="pitch-line"/>
+                <rect x="0" y="0" width="100" height="64" class="pitch-grass" fill="#163a22"/>
+                <rect x="0.5" y="0.5" width="99" height="63" class="pitch-line" fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="0.4"/>
+                <line x1="50" y1="0" x2="50" y2="64" class="pitch-line" fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="0.4"/>
+                <circle cx="50" cy="32" r="8" class="pitch-line" fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="0.4"/>
               </svg>
               <div class="formation-board" id="tac-board"></div>
             </div>
