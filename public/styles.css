@@ -511,9 +511,10 @@ ul.event-list li .ev-season { color: var(--accent); font-weight: 700; margin-rig
 ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 10px; }
 
 .title-screen {
-  position: fixed; inset: 0; z-index: 100; overflow: hidden;
+  position: fixed; inset: 0; z-index: 100; overflow-y: auto;
   background: radial-gradient(ellipse at center, #1a2230 0%, #0b0e14 100%);
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  padding: 24px 16px;
 }
 .title-foreground {
   position: relative; z-index: 2;
@@ -1343,7 +1344,7 @@ button.advance-btn:focus-visible, button.sim-btn:focus-visible, .ctl-btn:focus-v
 .mobile-topbar { display: none; }
 .mobile-backdrop { display: none; }
 
-@media (max-width: 860px) {
+@media (max-width: 860px), (max-height: 500px) and (orientation: landscape) {
   body { flex-direction: column; }
   #app { flex-direction: column; }
 
@@ -1426,4 +1427,30 @@ button.advance-btn:focus-visible, button.sim-btn:focus-visible, .ctl-btn:focus-v
   .view-header h1 { font-size: 18px; }
   .sidebar, .right-sidebar { width: 86vw; }
   .ms-side-name { max-width: 70px; }
+}
+
+/* =========================================================================
+   Celular en horizontal: la pantalla queda baja (poca altura) aunque sea
+   ancha. Achicamos lo que ocupa alto fijo y dejamos que la cancha no se
+   estire mas de lo que entra verticalmente.
+   ===================================================================== */
+@media (max-height: 500px) and (orientation: landscape) {
+  .title-screen { gap: 6px; padding: 14px 16px; justify-content: flex-start; }
+  .title-logo { font-size: clamp(32px, 9vh, 72px); }
+  .title-buttons { width: 220px; gap: 8px; }
+  .title-btn { padding: 8px 14px; font-size: 13px; }
+  .music-bar { margin-top: 10px; }
+  .creator-credit { position: static; margin-top: 10px; }
+
+  .mobile-topbar { padding: 6px 12px; }
+  .main { padding: 10px; }
+  .view-header h1 { font-size: 16px; }
+
+  .pitch-wrap { width: auto; max-width: min(100%, 150vh); margin: 0 auto; }
+
+  .summary-modal, .pause-modal, .ce-modal, .title-modal, .confirm-modal,
+  .clasico-modal, .champion-modal, .balance-modal, .identity-modal,
+  .tac-editor-overlay, .lineup-overlay {
+    max-height: 92vh !important;
+  }
 }
