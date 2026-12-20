@@ -14,7 +14,7 @@ const MENU_PLAYLIST = [
   { artist: 'Nova', title: "La Calle Es Pa' Hombre", file: "music/05-nova-la-calle-es-pa-hombre.mp3" },
   { artist: 'Amar Azul', title: 'Tomo Vino y Cerveza', file: 'music/06-amar-azul-tomo-vino-y-cerveza.mp3' },
   { artist: "Héctor \"El Father\"", title: 'Voy Subiendo', file: 'music/07-hector-el-father-voy-subiendo.mp3' },
-  { artist: 'La Mosca Tsé Tsé', title: 'Para no verte más', file: 'music/08-la-mosca-tse-tse-para-no-verte-mas.mp3' },
+  { artist: 'Alexio', title: 'Tarara', file: 'music/08-alexio-tarara.mp3' },
   { artist: 'Drive', title: 'Moa Moa', file: 'music/09-drive-moa-moa.mp3' },
 ];
 

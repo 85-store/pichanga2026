@@ -15,7 +15,7 @@ de esta carpeta (public/music/):
   05-nova-la-calle-es-pa-hombre.mp3    -> Nova - La Calle Es Pa' Hombre
   06-amar-azul-tomo-vino-y-cerveza.mp3 -> Amar Azul - Tomo Vino y Cerveza
   07-hector-el-father-voy-subiendo.mp3 -> Héctor "El Father" - Voy Subiendo
-  08-la-mosca-tse-tse-para-no-verte-mas.mp3 -> La Mosca Tsé Tsé - Para no verte más
+  08-alexio-tarara.mp3                 -> Alexio - Tarara
   09-drive-moa-moa.mp3                  -> Drive - Moa Moa
 
 El reproductor esta en la pantalla de titulo (menu principal): tiene boton de
