@@ -11,7 +11,7 @@ const MENU_PLAYLIST = [
   { artist: 'Desconocido', title: 'El baile de la gambeta', file: 'music/02-el-baile-de-la-gambeta.mp3' },
   { artist: 'IShowSpeed', title: 'Champions WC2026', file: 'music/03-ishowspeed-champions-wc2026.mp3' },
   { artist: 'MGMT', title: 'Time to Pretend', file: 'music/04-time-to-pretend.mp3' },
-  { artist: 'Desconocido', title: 'No me arrepiento de este amor', file: 'music/05-no-me-arrepiento-de-este-amor.mp3' },
+  { artist: 'Nova', title: "La Calle Es Pa' Hombre", file: "music/05-nova-la-calle-es-pa-hombre.mp3" },
   { artist: 'Amar Azul', title: 'Tomo Vino y Cerveza', file: 'music/06-amar-azul-tomo-vino-y-cerveza.mp3' },
   { artist: 'Max Carra', title: 'UWAIE', file: 'music/07-max-carra-uwaie.mp3' },
   { artist: 'La Mosca Tsé Tsé', title: 'Para no verte más', file: 'music/08-la-mosca-tse-tse-para-no-verte-mas.mp3' },
