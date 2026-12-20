@@ -160,6 +160,54 @@ async function getUserProfile(uid) {
   return meta.prepare('SELECT * FROM user_profiles WHERE firebase_uid = ?').get(uid);
 }
 
+// Guarda solo el equipo favorito, sin tocar el resto del perfil: para
+// cuentas creadas antes de que el registro pidiera equipo favorito/rival
+// (ver renderMissingFavoriteClubStep en auth.js), que no tienen por que
+// repetir nombre/apellido/telefono solo para completar este dato. Si la
+// cuenta todavia no tiene fila en user_profiles, crea una con los datos
+// personales vacios (se completan despues desde "Modificar datos personales").
+async function setFavoriteClub(uid, equipoFavoritoId) {
+  const meta = await getMetaDb();
+  await meta
+    .prepare(
+      `INSERT INTO user_profiles (firebase_uid, nombres, apellidos, telefono, equipo_favorito_id)
+       VALUES (?, '', '', '', ?)
+       ON CONFLICT(firebase_uid) DO UPDATE SET
+         equipo_favorito_id = excluded.equipo_favorito_id`
+    )
+    .run(uid, equipoFavoritoId);
+}
+
+// "Tabla de hinchas": cuantos usuarios registrados eligieron cada club como
+// equipo favorito (ver equipo_favorito_id en user_profiles), ordenado de
+// mayor a menor. Incluye todos los clubes activos, con 0 los que todavia no
+// tienen ningun hincha, para que la tabla se vea completa desde el arranque.
+async function getFanTable() {
+  const meta = await getMetaDb();
+  const counts = await meta
+    .prepare(
+      `SELECT equipo_favorito_id as clubId, COUNT(*) as n
+       FROM user_profiles
+       WHERE equipo_favorito_id IS NOT NULL
+       GROUP BY equipo_favorito_id`
+    )
+    .all();
+  const countByClub = new Map(counts.map((r) => [r.clubId, r.n]));
+  const clubs = await meta
+    .prepare('SELECT id, name, short_name, division, crest_url FROM clubs WHERE active = 1 ORDER BY division, name')
+    .all();
+  return clubs
+    .map((c) => ({
+      clubId: c.id,
+      name: c.name,
+      shortName: c.short_name,
+      division: c.division,
+      crestUrl: c.crest_url,
+      fans: countByClub.get(c.id) || 0,
+    }))
+    .sort((a, b) => b.fans - a.fans);
+}
+
 async function deleteUserDb(uid, slot) {
   const record = await getSaveRecord(uid, slot);
   if (!record) return;
@@ -178,4 +226,6 @@ module.exports = {
   getCatalogClubs,
   saveUserProfile,
   getUserProfile,
+  setFavoriteClub,
+  getFanTable,
 };

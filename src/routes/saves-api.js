@@ -35,6 +35,31 @@ function buildSavesRouter() {
     }
   });
 
+  // Tabla de hinchas: cuantos usuarios registrados tienen cada club como
+  // equipo favorito. Publica dentro de la sesion autenticada (no depende de
+  // ninguna partida en particular), asi que no necesita slot.
+  router.get('/fan-table', async (req, res) => {
+    try {
+      res.json(await registry.getFanTable());
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Guarda solo el equipo favorito: usado para el aviso que le sale a las
+  // cuentas creadas antes de que el registro pidiera este dato (ver
+  // renderMissingFavoriteClubStep en auth.js).
+  router.post('/favorite-club', async (req, res) => {
+    try {
+      const { equipoFavoritoId } = req.body || {};
+      if (!equipoFavoritoId) return res.status(400).json({ error: 'Elegí un equipo.' });
+      await registry.setFavoriteClub(req.uid, Number(equipoFavoritoId));
+      res.json({ ok: true });
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
   router.post('/profile', async (req, res) => {
     try {
       const { nombres, apellidos, telefono, tiktok, instagram, equipoFavoritoId, equipoRivalId } = req.body || {};

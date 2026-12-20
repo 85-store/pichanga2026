@@ -214,6 +214,7 @@ function renderTitleScreen() {
           <button class="title-btn" id="title-continue">Continuar</button>
           <button class="title-btn" id="title-load">Cargar</button>
           <button class="title-btn" id="title-new">Nuevo</button>
+          <button class="title-btn small" id="title-fan-table">📊 Tabla de hinchas</button>
         </div>
         <div class="music-bar">
           <button class="music-btn" id="music-prev-btn" title="Canción anterior">⏮</button>
@@ -236,6 +237,7 @@ function renderTitleScreen() {
   document.getElementById('title-continue').addEventListener('click', () => openSlotPicker('load'));
   document.getElementById('title-load').addEventListener('click', () => openSlotPicker('load'));
   document.getElementById('title-new').addEventListener('click', () => openSlotPicker('new'));
+  document.getElementById('title-fan-table').addEventListener('click', openFanTableModal);
 
   updateMusicBarLabel();
   document.getElementById('music-toggle-btn').addEventListener('click', () => {
@@ -248,6 +250,60 @@ function renderTitleScreen() {
   if (window.refreshSfxButtons) window.refreshSfxButtons();
 
   document.getElementById('user-menu-btn').addEventListener('click', openUserMenu);
+}
+
+// Ranking de clubes por cantidad de usuarios registrados que los tienen como
+// equipo favorito (ver equipo_favorito_id en user_profiles / GET
+// /api/saves/fan-table). Es un dato global del juego, no de la partida, asi
+// que se ve desde la pantalla de titulo, antes de entrar a ninguna carrera.
+async function openFanTableModal() {
+  const backdrop = document.createElement('div');
+  backdrop.className = 'title-modal-backdrop';
+  backdrop.innerHTML = `
+    <div class="title-modal" style="width:420px; max-height:80vh; overflow-y:auto;">
+      <h2>📊 Tabla de hinchas</h2>
+      <div class="sub" style="margin-bottom:8px;">Equipo favorito elegido por los usuarios registrados.</div>
+      <div id="fan-table-body"><div class="empty-state">Cargando…</div></div>
+      <button class="close-btn" id="fan-table-close-btn">Cerrar</button>
+    </div>`;
+  document.body.appendChild(backdrop);
+
+  backdrop.addEventListener('click', (e) => {
+    if (e.target === backdrop) window.closeModal(backdrop);
+  });
+  document.getElementById('fan-table-close-btn').addEventListener('click', () => window.closeModal(backdrop));
+
+  const body = document.getElementById('fan-table-body');
+  try {
+    const res = await window.apiFetch('/api/saves/fan-table');
+    const rows = await res.json();
+    if (!Array.isArray(rows) || rows.length === 0) {
+      body.innerHTML = '<div class="empty-state">Todavía no hay hinchas registrados.</div>';
+      return;
+    }
+    body.innerHTML = `
+      <table class="standings">
+        <thead><tr><th>#</th><th style="text-align:left;">Club</th><th>División</th><th>Hinchas</th></tr></thead>
+        <tbody>
+          ${rows
+            .map(
+              (r, i) => `
+            <tr>
+              <td>${i + 1}</td>
+              <td class="team-cell">
+                ${r.crestUrl ? `<img src="${escapeTitleHtml(r.crestUrl)}" alt="" style="width:20px;height:20px;object-fit:contain" onerror="this.style.visibility='hidden'">` : ''}
+                <span>${escapeTitleHtml(r.shortName || r.name)}</span>
+              </td>
+              <td>${escapeTitleHtml(r.division)}</td>
+              <td class="pts">${r.fans}</td>
+            </tr>`
+            )
+            .join('')}
+        </tbody>
+      </table>`;
+  } catch (e) {
+    body.innerHTML = '<div class="empty-state">No se pudo cargar la tabla de hinchas.</div>';
+  }
 }
 
 function openUserMenu() {

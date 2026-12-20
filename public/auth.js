@@ -276,9 +276,98 @@ async function renderRegisterStep2(profileData) {
   });
 }
 
-window.onAuthStateChange((user) => {
+// Aviso para cuentas creadas antes de que el registro pidiera equipo
+// favorito (ver renderRegisterStep2): no deja entrar al menu principal
+// hasta que elija uno, pero no le vuelve a pedir nombre/apellido/telefono
+// (ya los tiene, o los completa despues desde "Modificar datos personales").
+function renderMissingFavoriteClubStep() {
+  authScreenShell(
+    'ELEGÍ TU EQUIPO',
+    `<div class="title-modal" style="width:340px;">
+       <p style="font-size:13px; color:var(--text-dim); margin:0 0 4px;">Todavía no tenés un equipo favorito guardado. Elegí uno para seguir.</p>
+       <label class="field-label">Equipo favorito</label>
+       <select id="missing-club-favorito"><option value="">Cargando…</option></select>
+       <div class="warn-text" id="missing-club-error" style="display:none"></div>
+       <div class="title-modal-actions" style="justify-content:flex-end">
+         <button class="title-btn small" id="missing-club-next-btn">Listo</button>
+       </div>
+     </div>`
+  );
+
+  const errorEl = document.getElementById('missing-club-error');
+  const showError = (msg) => {
+    errorEl.textContent = msg;
+    errorEl.style.display = '';
+  };
+  const favSel = document.getElementById('missing-club-favorito');
+
+  (async () => {
+    let clubs = [];
+    try {
+      const res = await window.apiFetch('/api/saves/template-clubs');
+      clubs = await res.json();
+    } catch (e) {
+      showError('No se pudo cargar la lista de equipos.');
+    }
+    const byDivision = {};
+    (clubs || []).forEach((c) => {
+      (byDivision[c.division] = byDivision[c.division] || []).push(c);
+    });
+    const optionsHtml = Object.keys(byDivision)
+      .map(
+        (div) =>
+          `<optgroup label="${escAttr(div)}">${byDivision[div]
+            .map((c) => `<option value="${c.id}">${escAttr(c.name)}</option>`)
+            .join('')}</optgroup>`
+      )
+      .join('');
+    favSel.innerHTML = `<option value="">Elegí un equipo</option>${optionsHtml}`;
+  })();
+
+  document.getElementById('missing-club-next-btn').addEventListener('click', async () => {
+    const equipoFavoritoId = favSel.value;
+    if (!equipoFavoritoId) return showError('Elegí un equipo.');
+
+    const btn = document.getElementById('missing-club-next-btn');
+    btn.disabled = true;
+    btn.textContent = 'Guardando…';
+    try {
+      const res = await window.apiFetch('/api/saves/favorite-club', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ equipoFavoritoId }),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.error || 'No se pudo guardar tu equipo.');
+      }
+      skipAutoHide = false;
+      if (authBgTimer) clearInterval(authBgTimer);
+      authRoot.style.display = 'none';
+      authRoot.innerHTML = '';
+    } catch (e) {
+      showError(e.message);
+      btn.disabled = false;
+      btn.textContent = 'Listo';
+    }
+  });
+}
+
+window.onAuthStateChange(async (user) => {
   if (user) {
     if (skipAutoHide) return;
+    let profile = null;
+    try {
+      const res = await window.apiFetch('/api/saves/profile');
+      profile = res.ok ? await res.json() : null;
+    } catch (e) {
+      profile = { equipo_favorito_id: true }; // sin conexion: no bloquear, se revisa en el proximo login
+    }
+    if (!profile || !profile.equipo_favorito_id) {
+      skipAutoHide = true;
+      renderMissingFavoriteClubStep();
+      return;
+    }
     if (authBgTimer) clearInterval(authBgTimer);
     authRoot.style.display = 'none';
     authRoot.innerHTML = '';
