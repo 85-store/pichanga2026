@@ -52,7 +52,7 @@ function buildSavesRouter() {
   router.post('/favorite-club', async (req, res) => {
     try {
       const { equipoFavoritoId } = req.body || {};
-      if (!equipoFavoritoId) return res.status(400).json({ error: 'Elegí un equipo.' });
+      if (!equipoFavoritoId) return res.status(400).json({ error: 'Elige un equipo.' });
       await registry.setFavoriteClub(req.uid, Number(equipoFavoritoId));
       res.json({ ok: true });
     } catch (err) {

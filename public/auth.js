@@ -242,13 +242,13 @@ async function renderRegisterStep2(profileData) {
           .join('')}</optgroup>`
     )
     .join('');
-  favSel.innerHTML = `<option value="">Elegí un equipo</option>${optionsHtml}`;
-  rivalSel.innerHTML = `<option value="">Elegí un equipo</option>${optionsHtml}`;
+  favSel.innerHTML = `<option value="">Elige un equipo</option>${optionsHtml}`;
+  rivalSel.innerHTML = `<option value="">Elige un equipo</option>${optionsHtml}`;
 
   document.getElementById('club-next-btn').addEventListener('click', async () => {
     const equipoFavoritoId = favSel.value;
     const equipoRivalId = rivalSel.value;
-    if (!equipoFavoritoId || !equipoRivalId) return showError('Elegí ambos equipos.');
+    if (!equipoFavoritoId || !equipoRivalId) return showError('Elige ambos equipos.');
     if (equipoFavoritoId === equipoRivalId) return showError('El rival no puede ser el mismo que tu equipo favorito.');
 
     const btn = document.getElementById('club-next-btn');
@@ -284,7 +284,7 @@ function renderMissingFavoriteClubStep() {
   authScreenShell(
     'ELEGÍ TU EQUIPO',
     `<div class="title-modal" style="width:340px;">
-       <p style="font-size:13px; color:var(--text-dim); margin:0 0 4px;">Todavía no tenés un equipo favorito guardado. Elegí uno para seguir.</p>
+       <p style="font-size:13px; color:var(--text-dim); margin:0 0 4px;">Todavía no tienes un equipo favorito guardado. Elige uno para seguir.</p>
        <label class="field-label">Equipo favorito</label>
        <select id="missing-club-favorito"><option value="">Cargando…</option></select>
        <div class="warn-text" id="missing-club-error" style="display:none"></div>
@@ -321,12 +321,12 @@ function renderMissingFavoriteClubStep() {
             .join('')}</optgroup>`
       )
       .join('');
-    favSel.innerHTML = `<option value="">Elegí un equipo</option>${optionsHtml}`;
+    favSel.innerHTML = `<option value="">Elige un equipo</option>${optionsHtml}`;
   })();
 
   document.getElementById('missing-club-next-btn').addEventListener('click', async () => {
     const equipoFavoritoId = favSel.value;
-    if (!equipoFavoritoId) return showError('Elegí un equipo.');
+    if (!equipoFavoritoId) return showError('Elige un equipo.');
 
     const btn = document.getElementById('missing-club-next-btn');
     btn.disabled = true;

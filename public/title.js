@@ -390,8 +390,8 @@ async function openEditProfileModal() {
           .join('')}</optgroup>`
     )
     .join('');
-  favSel.innerHTML = `<option value="">Elegí un equipo</option>${optionsHtml}`;
-  rivalSel.innerHTML = `<option value="">Elegí un equipo</option>${optionsHtml}`;
+  favSel.innerHTML = `<option value="">Elige un equipo</option>${optionsHtml}`;
+  rivalSel.innerHTML = `<option value="">Elige un equipo</option>${optionsHtml}`;
 
   document.getElementById('edit-email').value = (window.getCurrentUser() && window.getCurrentUser().email) || '';
   if (profile) {
@@ -419,7 +419,7 @@ async function openEditProfileModal() {
     const equipoRivalId = rivalSel.value;
 
     if (!nombres || !apellidos || !telefono) return showError('Completá todos los datos obligatorios.');
-    if (!equipoFavoritoId || !equipoRivalId) return showError('Elegí ambos equipos.');
+    if (!equipoFavoritoId || !equipoRivalId) return showError('Elige ambos equipos.');
     if (equipoFavoritoId === equipoRivalId) return showError('El rival no puede ser el mismo que tu equipo favorito.');
 
     const btn = document.getElementById('edit-profile-save-btn');

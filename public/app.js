@@ -874,7 +874,7 @@ function renderCopaData(data) {
     ${
       complete
         ? ''
-        : '<div class="copa-hint">Primero jugá tu propio partido pendiente (acá abajo o desde el Calendario). Una vez jugado, apretá "Simular siguiente ronda" para que se jueguen los partidos de los demás clubes y se arme el cruce de la siguiente fase.</div>'
+        : '<div class="copa-hint">Primero juega tu propio partido pendiente (acá abajo o desde el Calendario). Una vez jugado, aprieta "Simular siguiente ronda" para que se jueguen los partidos de los demás clubes y se arme el cruce de la siguiente fase.</div>'
     }
     <div class="copa-bracket">${bracketHtml}</div>`;
 
@@ -1835,7 +1835,7 @@ advanceBtn.addEventListener('click', async () => {
       result = await api('/season/advance', { method: 'POST' });
     }
     if (result && result.pending) {
-      alert('Sigue simulando partidos pendientes, probá apretar "Avanzar temporada" de nuevo en un rato.');
+      alert('Sigue simulando partidos pendientes, prueba apretar "Avanzar temporada" de nuevo en un rato.');
       return;
     }
     await loadSeason();
