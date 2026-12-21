@@ -1393,6 +1393,16 @@ button.advance-btn:focus-visible, button.sim-btn:focus-visible, .ctl-btn:focus-v
     grid-template-columns: 1fr !important;
   }
 
+  /* Calendario: lista de partidos + tarjeta de formación, lado a lado con
+     ancho fijo en escritorio. En movil se apilan, si no la lista queda
+     aplastada en una columna angosta. */
+  .partidos-calendar-layout { flex-direction: column; }
+  .partidos-formation-col { width: 100%; }
+
+  /* Mercado de fichajes: barra lateral de ancho fijo + contenido. */
+  .market-layout { flex-direction: column; }
+  .market-sidebar { width: 100%; }
+
   /* Tablas: se dejan scrollear horizontal en vez de aplastarse. */
   table.standings, table.roster {
     display: block; overflow-x: auto; white-space: nowrap;
@@ -1446,7 +1456,7 @@ button.advance-btn:focus-visible, button.sim-btn:focus-visible, .ctl-btn:focus-v
   .main { padding: 10px; }
   .view-header h1 { font-size: 16px; }
 
-  .pitch-wrap { width: auto; max-width: min(100%, 150vh); margin: 0 auto; }
+  .pitch-wrap, .pitch-wrap.board-wrap { width: auto; max-width: 48vh; margin: 0 auto 8px; }
 
   .summary-modal, .pause-modal, .ce-modal, .title-modal, .confirm-modal,
   .clasico-modal, .champion-modal, .balance-modal, .identity-modal,
